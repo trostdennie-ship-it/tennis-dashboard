@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Aufschlag 2027, zwei Entwürfe</title>
+<meta name="claude:search" content="Vergleichsseite mit zwei klickbaren Entwürfen einer Tennis-App für Fernsehzuschauer. Beide laufen nebeneinander im Telefonrahmen, dazu lassen sich vier Zeitpunkte wählen: heute, Abend vor dem Spiel, Morgen danach, mitten im Finale. Darunter Empfehlung, neue Funktionen und Prüfergebnisse.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face { font-family: Archivo; src: url(shared/font/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+:root { color-scheme: light; --tinte: #10202e; --blau: #133a5e; --rot: #b3163a; --ball: #e4f04a; --grau: #4b5a67; --linie: #cfd8df; }
+* { box-sizing: border-box; min-width: 0; margin: 0; }
+body { font: 400 17px/1.5 Archivo, system-ui, sans-serif; color: var(--tinte); background: #fff; overflow-x: clip; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+button:active { transform: scale(.97); } :focus-visible { outline: 3px solid var(--rot); outline-offset: 2px; }
+.breit { max-width: 1160px; margin: auto; padding-inline: 20px; }
+h1 { font-size: clamp(34px, 5.4vw, 52px); line-height: 1.05; font-weight: 760; letter-spacing: -.02em; text-wrap: balance; }
+h2 { font-size: 28px; line-height: 1.15; font-weight: 740; letter-spacing: -.01em; margin-bottom: 14px; }
+h3 { font-size: 20px; line-height: 1.25; font-weight: 720; }
+header { background: var(--blau); color: #fff; padding: 36px 0 28px; }
+header p { max-width: 62ch; margin-top: 12px; font-size: 19px; }
+.wahl { display: grid; grid-template-columns: repeat(4, 1fr); border: 2px solid var(--tinte); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+.wahl button { min-height: 52px; padding: 6px; font-weight: 650; line-height: 1.2; }
+.wahl button + button { border-left: 2px solid var(--tinte); } .wahl [aria-pressed=true] { background: var(--tinte); color: #fff; }
+.buehne { padding: 24px 0 40px; background: #e9eef2; }
+.ab { display: none; grid-template-columns: 1fr 1fr; } .ab button[aria-pressed=true] { background: var(--tinte); }
+.paar { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 24px; justify-items: center; }
+.entwurf { width: 100%; max-width: 410px; display: grid; gap: 12px; align-content: start; }
+.kopfzeile { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.knopf { min-height: 48px; padding: 8px 16px; border: 2px solid currentColor; border-radius: 4px; font-weight: 650; white-space: nowrap; }
+.telefon { border: 10px solid #0d141a; border-radius: 44px; overflow: hidden; background: #0d141a; height: 800px; }
+iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: 34px; background: #fff; }
+.telefon.gross { position: fixed; z-index: 10; inset: 0; height: auto; border: 0; border-radius: 0; display: grid; grid-template-rows: auto 1fr; } .gross iframe { border-radius: 0; }
+.schliessen { display: none; } .gross .schliessen { display: block; min-height: 52px; color: #fff; font-weight: 700; }
+main > section { padding: 44px 0 0; } main { padding-bottom: 56px; }
+.empfehlung { background: var(--rot); color: #fff; padding: 40px 0 44px !important; } .empfehlung p { max-width: 64ch; font-size: 19px; } .empfehlung p + p { margin-top: 12px; }
+.raster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px 40px; } .raster p { color: var(--grau); margin-top: 2px; }
+.zahlen { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 3px solid var(--tinte); border-bottom: 1px solid var(--linie); }
+.zahlen div { padding: 14px 14px 16px 0; } .zahlen b { display: block; font-size: 40px; line-height: 1.1; font-weight: 780; font-stretch: 88%; } .zahlen span { color: var(--grau); line-height: 1.35; display: block; }
+table { width: 100%; border-collapse: collapse; margin-top: 26px; } th, td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--linie); vertical-align: top; } thead th { border-bottom: 3px solid var(--tinte); } tbody th { font-weight: 500; } td { font-weight: 700; }
+ul { padding-left: 20px; } li + li { margin-top: 8px; } li, .text { max-width: 70ch; }
+@media (max-width: 720px) {
+  .ab { display: grid; } .paar { grid-template-columns: 1fr; } .entwurf[hidden] { display: none; } .telefon { height: min(740px, 82vh); }
+  .wahl:not(.ab) { grid-template-columns: 1fr 1fr; } .wahl:not(.ab) button:nth-child(3) { border-left: 0; } .wahl:not(.ab) button:nth-child(n+3) { border-top: 2px solid var(--tinte); }
+  .raster { grid-template-columns: 1fr; } .zahlen { grid-template-columns: 1fr 1fr; } table { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { button:active { transform: none; opacity: .75; } }
+</style>
+</head>
+<body>
+<header><div class="breit"><h1>Wann spielt Zverev, und wo läuft es?</h1><p>Zwei Entwürfe für Aufschlag 2027. Beide beantworten das ohne ein einziges Tippen. Alles ist klickbar, Spiele und Ergebnisse sind echt.</p></div></header>
+<div class="buehne"><div class="breit">
+  <h3 id="wannwahl">Zeitpunkt wählen</h3>
+  <div class="wahl" id="momente" role="group" aria-labelledby="wannwahl"></div>
+  <div class="wahl ab" id="ab" role="group" aria-label="Entwurf"></div>
+  <div class="paar" id="paar"></div>
+</div></div>
+<main>
+<section class="empfehlung"><div class="breit"><h2>Meine Empfehlung: A, Der Platz</h2>
+<p>A sagt in einem Satz, was los ist, und bietet genau einen nächsten Schritt an. Alle drei simulierten Testpersonen und die letzten beiden Design-Prüfer haben sich für A entschieden.</p>
+<p>B ist der bessere Überblick für Tage mit vielen Spielen. Gefällt dir beides, hole ich den Tagesstreifen aus B auf die Startseite von A.</p></div></section>
+<section class="breit"><h2>Neu gegenüber der heutigen App</h2><div class="raster">
+<div><h3>Die Antwort zuerst</h3><p>„Zverev spielt heute Nacht um 3:45 Uhr.“ Immer deutsche Zeit, dazu der Sender.</p></div>
+<div><h3>Sender nach Haushalt</h3><p>Einmal eintragen, was man empfängt. Danach steht bei jedem Spiel, ob es kostenlos läuft oder ein Abo braucht.</p></div>
+<div><h3>Ergebnis erst auf Wunsch</h3><p>Bei Lieblingen erscheinen Spielstand und Ergebnis erst auf Tippen, 36 Stunden lang. Auch der nächste Termin verrät nichts.</p></div>
+<div><h3>Erinnern</h3><p>Ein Kalendereintrag mit Wecker 15 Minuten vorher. In dieser Vorschau ist der Download gesperrt, auf dem Handy öffnet er sich.</p></div>
+<div><h3>Vorlesen und große Schrift</h3><p>Drei Schriftstufen, und die wichtigste Auskunft gibt es auf Knopfdruck gesprochen.</p></div>
+<div><h3>Tennis-Wörter und nachsichtige Suche</h3><p>15 Begriffe in einfachem Deutsch. „Zwerew“ findet Zverev.</p></div>
+</div></section>
+<section class="breit"><h2>Was geprüft ist</h2><div class="zahlen">
+<div><b>2.596</b><span>Knopfdrücke im Bedienungstest, 0 offene Fehler</span></div><div><b>2.520</b><span>zufällige Schritte mit Neuladen, Drehen und Netzausfall, 0 offen</span></div><div><b>737 von 738</b><span>Ergebnissen aus 2026 stimmen mit einer zweiten Quelle überein</span></div><div><b>12 von 14</b><span>Aufgaben beim ersten Tipp gelöst, je Entwurf, simulierte Testpersonen</span></div></div>
+<table><thead><tr><th>Auf dem Handy gemessen</th><th>App heute</th><th>A und B</th></tr></thead><tbody>
+<tr><th>Textstellen unter 15 px</th><td>541</td><td>0</td></tr><tr><th>Tippflächen unter 48 px</th><td>62</td><td>0</td></tr><tr><th>Stellen mit zu wenig Kontrast</th><td>35</td><td>0</td></tr><tr><th>Falsche Turnierdaten für 2027</th><td>3 von 4 Grand Slams</td><td>0</td></tr><tr><th>Weltrangliste</th><td>Stand Juli</td><td>28. Dezember, danach laufend</td></tr></tbody></table></section>
+<section class="breit"><h2>Was noch offen ist</h2><ul>
+<li>Getestet ist in Chromium. Ein echtes iPhone, der Kalendereintrag und die Sprachausgabe auf dem Gerät fehlen noch.</li>
+<li>In der letzten Benotung gaben zwei unabhängige Design-Prüfer beiden Entwürfen 27 bis 28 von 40 Punkten, mein Ziel waren 32. Die wichtigen Befunde sind danach behoben, neu benotet wurde nicht.</li>
+<li>Die Testpersonen waren simuliert. Zehn Minuten mit der echten Nutzerin sagen mehr.</li>
+<li>Die Spieldaten kommen aus einer kostenlosen, inoffiziellen Quelle. Fällt sie aus, zeigt die App den letzten Stand und sagt das.</li>
+<li>Für den United Cup liefert die Quelle keine einzelnen Spiele. Dort steht nur, wo er läuft.</li>
+<li>Voreingestellt sind Alexander Zverev, Eva Lys und die frei empfangbaren Sender. Beides lässt sich ändern.</li></ul></section>
+</main>
+<script>
+{
+  const M = [['abend', 'Abend vor dem Spiel'], ['morgen', 'Morgen danach'], ['finale', 'Mitten im Finale'], ['jetzt', 'Heute, spielfrei']];
+  const E = [['a', 'A', 'Der Platz', 'Eine Antwort, ein Knopf'], ['b', 'B', 'Das Programm', 'Wie eine Fernsehzeitschrift']];
+  const $ = i => document.getElementById(i), schmal = matchMedia('(max-width: 720px)'); let moment = 'abend', sicht = 'a';
+  $('momente').innerHTML = M.map(([k, n]) => `<button type="button" data-m="${k}">${n}</button>`).join('');
+  $('ab').innerHTML = E.map(([k, b, n]) => `<button type="button" data-e="${k}">${b}: ${n}</button>`).join('');
+  $('paar').innerHTML = E.map(([k, b, n, t]) => `<section class="entwurf" id="e-${k}"><div class="kopfzeile"><div><h2 style="margin:0">${b}: ${n}</h2><p>${t}</p></div><button type="button" class="knopf" data-gross="${k}">Groß</button></div><div class="telefon" id="t-${k}"><button type="button" class="schliessen" data-zu="${k}">Zurück zum Vergleich</button><iframe title="Entwurf ${b}, ${n}"></iframe></div></section>`).join('');
+  // Erst laden, wenn sichtbar. Neuer Rahmen je Zeitpunkt, damit jeder Moment frisch beginnt.
+  const zeige = () => {
+    document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === moment));
+    document.querySelectorAll('[data-e]').forEach(b => b.setAttribute('aria-pressed', b.dataset.e === sicht));
+    for (const [k] of E) {
+      const weg = schmal.matches && k !== sicht, alt = document.querySelector(`#t-${k} iframe`), src = `${k}/index.html#m=${moment}`; $(`e-${k}`).hidden = weg;
+      if (!weg && alt.getAttribute('src') !== src) { const f = document.createElement('iframe'); f.title = alt.title; f.src = src; alt.replaceWith(f); }
+    }
+  };
+  const gross = (k, an) => { $(`t-${k}`).classList.toggle('gross', an); document.body.style.overflow = an ? 'hidden' : ''; (an ? document.querySelector(`[data-zu="${k}"]`) : document.querySelector(`[data-gross="${k}"]`)).focus(); };
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.m) { moment = d.m; zeige(); } else if (d.e) { sicht = d.e; zeige(); } else if (d.gross) gross(d.gross, true); else if (d.zu) gross(d.zu, false); });
+  document.addEventListener('keydown', e => { const g = document.querySelector('.gross'); if (e.key === 'Escape' && g) gross(g.id.slice(2), false); });
+  schmal.addEventListener('change', zeige); zeige();
+}
+</script>
+</body>
+</html>

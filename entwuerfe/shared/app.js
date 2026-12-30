@@ -1,0 +1,289 @@
+/* Gemeinsame Steuerung beider Entwürfe. Die Entwürfe liefern nur Ansichten und Stil. */
+(function () {
+  const K = window.Kern, D = window.Daten, M = window.Momente, KEY = 'aufschlag.2027';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`).replace(/(\d:\d\d) Uhr/g, '$1\u00a0Uhr');
+  const zeichen = n => `<svg class="z" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${window.Zeichen[n] || ''}</svg>`;
+  const lager = {
+    lies(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    schreib(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privater Modus: gilt dann nur bis zum Schließen */ } },
+  };
+  // Gespeichertes nur übernehmen, wenn es zur Form passt. Sonst gilt der Standard.
+  const form = x => Array.isArray(x) ? 'liste' : typeof x;
+  const brauchbar = g => Object.fromEntries(Object.entries(g || {}).filter(([k, v]) => v !== null && (k === 'gefragt' || form(v) === form(K.STANDARD[k]))));
+  const wahl = new URLSearchParams(location.hash.slice(1)), moment = M[wahl.get('m')] ? wahl.get('m') : '';
+  const A = {
+    esc, zeichen, moment,
+    z: { ...JSON.parse(JSON.stringify(K.STANDARD)), ...(moment ? {} : brauchbar(lager.lies(KEY))) },
+    spiele: [], stand: 0, lage: 'laedt', rang: M.rang,
+    tab: '', seite: null, tag: 0, tour: 'atp', suche: '', nurDe: false, rangMehr: 20, alle: false, spricht: false, nachricht: null,
+    now: () => moment ? (M[moment].jetzt || M[moment].stand) : Date.now(),
+  };
+  if (wahl.get('s')) A.z.schrift = +wahl.get('s');
+  K.merkeNamen(A.rang);
+  const sichern = () => { if (!moment) lager.schreib(KEY, A.z); };
+
+  /* ---------- Laden ---------- */
+  let uhr = 0, holt = false;
+  async function laden(vonHand) {
+    if (moment && vonHand) return sag('Das ist eine Vorführung. In der echten App wird jetzt neu geladen.');
+    if (moment) { A.spiele = M[moment].spiele; A.stand = A.now(); A.lage = 'frisch'; return zeichne(); }
+    if (holt) return;
+    holt = true;
+    if (!A.spiele.length) {
+      const c = lager.lies(KEY + '.spiele');
+      if (c && Array.isArray(c.spiele) && Date.now() - c.stand < 3 * K.TAG) { A.spiele = c.spiele; A.stand = c.stand; A.lage = 'alt'; }
+    }
+    if (vonHand) A.lage = 'laedt';
+    zeichne();
+    try {
+      const r = await K.ladeSpiele(Date.now());
+      A.spiele = r.spiele; A.stand = r.stand; A.lage = r.halb ? 'halb' : 'frisch';
+      lager.schreib(KEY + '.spiele', { stand: r.stand, spiele: r.spiele.filter(m => Math.abs(m.t - r.stand) < 5 * K.TAG) });
+    } catch { A.lage = A.stand ? 'alt' : 'leer'; }
+    const rc = lager.lies(KEY + '.rang');
+    if (rc && rc.rang && rc.rang.atp && rc.rang.wta) A.rang = rc.rang;
+    if (!rc || !(rc.geholt > 0) || Date.now() - rc.geholt > 12 * K.STD) {
+      try { A.rang = await K.ladeRang(); lager.schreib(KEY + '.rang', { geholt: Date.now(), rang: A.rang }); } catch { /* mitgelieferter Stand bleibt, Datum steht dabei */ }
+    }
+    K.merkeNamen(A.rang);
+    holt = false;
+    zeichne();
+    if (vonHand) sag(standText());
+    planen();
+  }
+  function planen() {
+    clearTimeout(uhr);
+    if (moment || document.hidden) return;
+    const n = Date.now(), eng = A.spiele.some(m => m.st === 'live' || (m.st === 'vor' && Math.abs(m.t - n) < 15 * 60e3));
+    uhr = setTimeout(laden, eng ? 60e3 : 10 * 60e3);
+  }
+  const standText = () => {
+    const u = A.stand ? K.uhr(A.stand) : '';
+    return { laedt: 'Spielplan wird geladen …', frisch: `Stand ${u} Uhr`, halb: `Stand ${u} Uhr. Ein Teil der Spiele fehlt gerade.`,
+      alt: `Keine Verbindung. Stand von ${K.tageZwischen(K.teile(A.stand || 0).tag, K.teile(A.now()).tag) ? K.langDatum(K.teile(A.stand).tag) + ', ' : ''}${u} Uhr.`, leer: 'Spielplan gerade nicht erreichbar.' }[A.lage];
+  };
+  function antwort() {
+    if (!A.spiele.length && A.lage === 'laedt') return { art: 'warten', titel: 'Einen Moment.', zeile: 'Der Spielplan wird geladen.' };
+    if (!A.spiele.length && A.lage === 'leer') return { art: 'stoerung', titel: 'Kein Spielplan.', zeile: 'Die Quelle ist gerade nicht erreichbar. Rangliste und Turniere funktionieren trotzdem.' };
+    return K.antwort(A.z, A.now(), A.spiele);
+  }
+
+  /* ---------- Zeichnen ---------- */
+  let ent, wurzel, alt = '';
+  function zeichne(richtung) {
+    if (!ent) return;
+    const html = ent.rahmen(A.seite ? ent.seiten[A.seite.art](A.seite) : ent.tabs[A.tab].sicht());
+    document.documentElement.dataset.belag = belag();
+    document.documentElement.dataset.schrift = A.z.schrift;
+    if (html === alt && !richtung) return;
+    alt = html;
+    const offen = richtung ? [] : [...wurzel.querySelectorAll('details[open]')].map(d => d.firstElementChild.textContent + d.parentElement.textContent.slice(0, 40));
+    if (richtung) { ruhe(); if (A.spricht) { A.spricht = false; speechSynthesis.cancel(); } }
+    const f = document.activeElement, fk = f && f.dataset ? f.dataset.k : '', pos = f && f.selectionStart;
+    wurzel.innerHTML = html;
+    if (offen.length) for (const d of wurzel.querySelectorAll('details')) if (offen.includes(d.firstElementChild.textContent + d.parentElement.textContent.slice(0, 40))) d.open = true;
+    const inhalt = wurzel.querySelector('[data-inhalt]');
+    if (richtung) {
+      scrollTo(0, richtung === 'zurueck' && A.seiteZurueckY || 0);
+      if (inhalt) { inhalt.classList.add('kommt-' + richtung); const h = inhalt.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+    } else if (fk) {
+      const n = wurzel.querySelector(`[data-k="${CSS.escape(fk)}"]`);
+      if (n) { n.focus({ preventScroll: true }); if (n.type === 'search' && pos != null) n.setSelectionRange(pos, pos); }
+    }
+    if (ent.danach) ent.danach();
+  }
+  function belag() {
+    if (A.seite && A.seite.art === 'spiel') { const m = spiel(A.seite.id); if (m) return m.tu.belag; }
+    return K.belagJetzt(A.z, A.now(), A.spiele);
+  }
+  const spiel = id => A.spiele.find(m => m.id === id);
+  // Verlauf: Zurück-Knopf, Wischgeste und Browser gehen denselben Weg. Während ein Sprung läuft, wartet das nächste Tippen.
+  const stapel = [];
+  let springt = 0, danach = null;
+  function spring(n, dann) {
+    danach = dann; clearTimeout(springt);
+    springt = setTimeout(gelandet, 400); // Vorschau ohne Verlauf
+    try { history.go(-n); } catch { gelandet(); }
+  }
+  function gelandet() { clearTimeout(springt); springt = 0; const d = danach; danach = null; if (d) d(); }
+  function gehe(seite) {
+    if (springt) { const d = danach; danach = () => { if (d) d(); gehe(seite); }; return; }
+    stapel.push({ seite: A.seite, y: scrollY });
+    A.seite = seite;
+    try { history.pushState({ n: stapel.length }, ''); } catch { /* Vorschau ohne Verlauf */ }
+    zeichne('vor');
+  }
+  function zurueck() {
+    const s = stapel.pop();
+    A.seite = s ? s.seite : null; A.seiteZurueckY = s ? s.y : 0;
+    zeichne('zurueck');
+  }
+  addEventListener('popstate', e => { if (springt) return gelandet(); if (stapel.length > ((e.state && e.state.n) || 0)) zurueck(); });
+
+  let nUhr = 0;
+  const ruhe = () => document.getElementById('nachricht').classList.remove('da');
+  function sag(text, knopf, ms) {
+    A.nachricht = { text, knopf };
+    const n = document.getElementById('nachricht');
+    n.innerHTML = `<p>${esc(text)}</p>${knopf ? `<button data-act="${knopf[1]}" data-id="${esc(knopf[2] || '')}">${esc(knopf[0])}</button>` : ''}<button class="zu" data-act="nachricht-zu" aria-label="Hinweis schließen">${zeichen('kreuz')}</button>`;
+    n.classList.add('da');
+    clearTimeout(nUhr); nUhr = setTimeout(() => n.classList.remove('da'), ms || (knopf ? 9000 : 4500));
+  }
+
+  /* ---------- Vorlesen ---------- */
+  function sprich(text) {
+    const s = window.speechSynthesis;
+    if (A.spricht) { s.cancel(); A.spricht = false; return zeichne(); }
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE'; u.rate = .95;
+    const v = s.getVoices().find(x => x.lang === 'de-DE'); if (v) u.voice = v;
+    u.onend = u.onerror = () => { A.spricht = false; zeichne(); };
+    A.spricht = true; s.cancel(); s.speak(u); zeichne();
+  }
+
+  function kalender(id) {
+    const m = spiel(id); if (!m) return;
+    const url = URL.createObjectURL(new Blob([K.ics(m, K.empfang(m.tu.tv, A.z.dienste).text)], { type: 'text/calendar;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: 'tennis.ics' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30e3);
+  }
+
+  const TOUR = { atp: 'Herren', wta: 'Damen' };
+  const wechsel = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
+  const tun = {
+    tab(d) { if (stapel.length) { const n = stapel.length; stapel.length = 0; spring(n); } A.seite = null; A.suche = ''; const g = A.tab === d.id; A.tab = d.id; A.tag = 0; A.alle = false; zeichne(g ? 'zurueck' : 'neben'); },
+    zurueck() { if (!springt && stapel.length) spring(1, zurueck); },
+    spiel(d) { gehe({ art: 'spiel', id: d.id }); },
+    spieler(d) { gehe({ art: 'spieler', id: d.id, n: d.n, tour: d.tour }); },
+    einstellungen() { gehe({ art: 'einstellungen' }); },
+    woerter(d) { gehe({ art: 'woerter', wort: d.id }); },
+    tag(d) { A.tag = +d.id; A.alle = false; zeichne(); const l = document.querySelector('.tagleiste'); if (l) scrollTo({ top: l.getBoundingClientRect().top + scrollY, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
+    alle() { A.alle = !A.alle; zeichne(); },
+    zeige(d) { const m = A.spiel(d.id), k = m && m.st === 'live' ? 'live' + d.id : d.id; if (!A.z.gezeigt.includes(k)) A.z.gezeigt = [...A.z.gezeigt, k].slice(-200); sichern(); zeichne(); },
+    merken(d) {
+      const m = spiel(d.id); if (!m) return;
+      if (m.id in A.z.gemerkt) { const k = m.id in A.z.kal; delete A.z.gemerkt[m.id]; delete A.z.kal[m.id]; sichern(); zeichne(); return sag(k ? 'Erinnerung entfernt. Den Eintrag löschst du in deinem Kalender.' : ent.worte.weg); }
+      const alt = Object.keys(A.z.gemerkt); if (alt.length > 60) delete A.z.gemerkt[alt[0]];
+      A.z.gemerkt[m.id] = m.t; sichern(); zeichne();
+      sag(ent.worte.da, m.st === 'vor' && !m.offen ? ['Erinnern', 'kalender', m.id] : null);
+    },
+    kalender(d) {
+      const m = spiel(d.id); if (!m) return;
+      A.z.gemerkt[m.id] = A.z.kal[m.id] = m.t; sichern(); zeichne();
+      kalender(d.id); sag(`Bestätige den Eintrag in deinem Kalender. Dann klingelt es um ${K.uhr(m.t - 15 * 60e3)} Uhr, 15 Minuten vorher.`, null, 9000);
+    },
+    passt() { A.z.gefragt = true; sichern(); zeichne(); sag('Gespeichert. Ändern kannst du das jederzeit in den Einstellungen.'); },
+    liebling(d) {
+      const i = A.z.lieblinge.findIndex(l => l[0] === d.id);
+      if (i < 0) A.z.lieblinge.push([d.id, d.n, d.tour]); else A.z.lieblinge.splice(i, 1);
+      sichern(); zeichne(); sag(i < 0 ? `${d.n} ist jetzt ein Liebling.` : `${d.n} ist kein Liebling mehr.`, i < 0 ? null : ['Rückgängig', 'liebling-zurueck', JSON.stringify([d.id, d.n, d.tour])]);
+    },
+    'liebling-zurueck'(d) { const l = JSON.parse(d.id); if (!K.istLiebling(A.z, l[0])) A.z.lieblinge.push(l); sichern(); zeichne(); tun['nachricht-zu'](); },
+    dienst(d) { wechsel(A.z.dienste, d.id); A.z.gefragt = true; sichern(); zeichne(); },
+    verdecken() { A.z.verdecken = !A.z.verdecken; sichern(); zeichne(); },
+    schrift(d) { A.z.schrift = +d.id; sichern(); zeichne(); },
+    tour(d) { A.tour = d.id; A.rangMehr = 20; zeichne(); },
+    deutsche() { A.nurDe = !A.nurDe; zeichne(); },
+    mehr() { A.rangMehr = 200; zeichne(); },
+    leeren() { A.suche = ''; zeichne(); },
+    sprich() { sprich(K.vorleseText(A.z, A.now(), A.spiele)); },
+    neu() { laden(true); },
+    'nachricht-zu'() { ruhe(); },
+  };
+
+  /* ---------- Bausteine, die beide brauchen ---------- */
+  const knopf = (act, inhalt, o = {}) => `<button type="button" class="${o.c || 'knopf'}" data-act="${act}" data-k="${esc(act + (o.id || '') + (o.kk || ''))}"${o.id != null ? ` data-id="${esc(o.id)}"` : ''}${o.n ? ` data-n="${esc(o.n)}"` : ''}${o.tour ? ` data-tour="${o.tour}"` : ''}${o.an != null ? ` aria-pressed="${!!o.an}"` : ''}${o.label ? ` aria-label="${esc(o.label)}"` : ''}>${inhalt}</button>`;
+  const klang = s => s.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').replace(/sch|sh|ch|cz|tz|z|c/g, 's').replace(/w|ph|f/g, 'v').replace(/y|j|ie/g, 'i').replace(/k|q|ck/g, 'k').replace(/h/g, '').replace(/(.)\1+/g, '$1');
+  function abstand(a, b) {
+    let v = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] !== b[j - 1])); v = n; }
+    return v[b.length];
+  }
+  // Rangliste filtern: Zeilen [Platz, vorher, Punkte, id, Name, Land]
+  function rangZeilen() {
+    const q = A.suche.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const zus = D.RANG_ZUSATZ, l = [];
+    // Beim Suchen zählen Herren und Damen, egal welche Liste gerade offen ist.
+    for (const t of q ? [A.tour, A.tour === 'atp' ? 'wta' : 'atp'] : [A.tour]) {
+      const n = A.rang[t].r.map(x => [...x.slice(0, 6), '', t]), frisch = Math.abs(K.tageZwischen(zus.stand, K.teile(Date.parse(A.rang[t].stand) || 0).tag)) <= 10;
+      if (frisch) for (const x of zus[t] || []) if (!n.some(y => y[3] === x[2])) n.push([x[0], x[0], 0, x[2], x[1], 'Deutschland', '', t]);
+      l.push(...n);
+    }
+    const f = l.filter(x => (!A.nurDe || x[5] === 'Deutschland') && (!q || (x[4] + ' ' + x[5]).toLowerCase().includes(q)));
+    // Nichts gefunden: „zwerew“ klingt wie „Zverev“.
+    if (q.length > 2 && !f.length) {
+      const k = klang(q), nah = l.map(x => [Math.min(...x[4].split(' ').map(w => abstand(k, klang(w)))), x]).filter(x => x[0] <= (k.length > 5 ? 2 : k.length > 3 ? 1 : 0)).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
+      if (nah.length) return { alle: nah, sicht: nah, mehr: false, aehnlich: true };
+    }
+    if (q) { const vorn = x => x[4].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ').some(w => w.startsWith(q)) ? 0 : 1; f.sort((a, b) => vorn(a) - vorn(b)); }
+    return { alle: f, sicht: q || A.nurDe ? f : f.slice(0, A.rangMehr), mehr: !q && !A.nurDe && f.length > A.rangMehr };
+  }
+  function platz(id) {
+    for (const t of ['atp', 'wta']) { const x = A.rang[t].r.find(y => y[3] === id); if (x) return { platz: x[0], vor: x[1], punkte: x[2], land: x[5], tour: t }; }
+    const w = D.RANG_ZUSATZ.wta.find(x => x[2] === id);
+    return w ? { platz: w[0], vor: w[0], punkte: 0, land: 'Deutschland', tour: 'wta' } : null;
+  }
+  const bewegung = (platz, vor) => { const d = vor - platz; return !vor || !d ? '' : `${zeichen(d > 0 ? 'hoch' : 'runter')}<span>${Math.abs(d)}</span><span class="nur-ton"> ${Math.abs(d) === 1 ? 'Platz' : 'Plätze'} ${d > 0 ? 'besser' : 'schlechter'}</span>`; };
+  // Welche Wörter helfen bei diesem Spiel?
+  function hilfen(m) {
+    const w = [], zeigen = !K.verdeckt(A.z, m, A.now());
+    if (zeigen && m.p.some(p => p.s.some(s => s[0] === 7))) w.push('Tie-Break');
+    if (zeigen && m.ende) w.push(m.ende === 'aufgabe' ? 'Aufgabe' : 'Kampflos');
+    if (m.p.some(p => p.setz)) w.push('Gesetzt');
+    w.push('Satz');
+    return D.WOERTER.filter(x => w.includes(x[0]));
+  }
+  const einstellungen = () => {
+    const paar = (id, titel, text, an) => `<li>${knopf(id[0], `<span class="feld-text"><b>${titel}</b>${text ? `<span>${text}</span>` : ''}</span><span class="schalter" aria-hidden="true"></span>`, { c: 'zeile-schalter', id: id[1], an })}</li>`;
+    return `<h1>Einstellungen</h1>
+      <section><h2>Meine Lieblinge</h2><ul class="felder">${A.z.lieblinge.map(l => `<li class="liebling-zeile"><span>${esc(l[1])}</span>${knopf('liebling', 'Entfernen', { c: 'knopf klein', id: l[0], n: l[1], tour: l[2], label: `${l[1]} entfernen` })}</li>`).join('') || '<li class="leer">Noch niemand ausgewählt.</li>'}</ul>
+        ${knopf('tab', `${zeichen('plus')}Aus der Rangliste wählen`, { c: 'knopf', id: 'rang', kk: 'wahl' })}</section>
+      <section><h2>Was kannst du empfangen?</h2><p>Danach zeigt die App bei jedem Spiel, ob du es sehen kannst.</p>
+        <ul class="felder">${Object.entries(D.SENDER).map(([k, s]) => paar(['dienst', k], s.name, s.frei ? 'kostenlos' : 'mit Abo oder Pass', A.z.dienste.includes(k))).join('')}</ul></section>
+      <section><h2>Nichts verraten</h2><ul class="felder">${paar(['verdecken', ''], 'Ergebnisse verdecken', `Bei Lieblingen und ${ent.worte.merk} Spielen stehen Spielstand und Ergebnis erst da, wenn du sie antippst. Das gilt bis 36 Stunden nach Spielbeginn.`, A.z.verdecken)}</ul></section>
+      <section><h2>Schriftgröße</h2><div class="wahl" role="group" aria-label="Schriftgröße">${['Normal', 'Groß', 'Sehr groß'].map((n, i) => knopf('schrift', n, { c: `teil gr${i}`, id: i, an: A.z.schrift === i })).join('')}</div></section>
+      <section><h2>Tennis-Wörter</h2><p>Von Aufschlag bis Tie-Break, kurz erklärt.</p>${knopf('woerter', `${zeichen('buch')}Wörter ansehen`, { id: '' })}</section>
+      <section class="herkunft"><h2>Woher die Angaben kommen</h2><p>Spiele, Ergebnisse und Rangliste: ESPN. Sender und Termine: von Hand gepflegt, Stand ${D.STAND_TV}. Kurzfristige Änderungen im Fernsehprogramm sind möglich.</p></section>`;
+  };
+  const woerter = s => `<h1>Tennis-Wörter</h1><div class="woerter">${D.WOERTER.map(([w, t]) => `<details${s.wort === w ? ' open' : ''}><summary>${w}</summary><p>${t}</p></details>`).join('')}</div>`;
+
+  const empf = m => { const e = K.empfang(m.tu.tv, A.z.dienste); return K.teile(m.t).tag < '2027' ? { ...e, offen: '' } : e; };
+  // Ein Knopf, ein Weg: „Erinnern“ merkt das Spiel und erstellt den Kalendereintrag mit Wecker.
+  function erinnern(m, w, haupt, neben, an_) {
+    const an = m.id in A.z.gemerkt, kal = m.id in A.z.kal, wecker = c => knopf('kalender', `${zeichen('glocke')}Erinnern`, { c, id: m.id });
+    if (!an) return m.offen ? knopf('merken', `${zeichen(w[0])}${w[1]}`, { c: haupt, id: m.id, an, kk: 'gross' }) : wecker(haupt);
+    return knopf('merken', `${zeichen('haken')}${w[2]}`, { c: an_, id: m.id, an, kk: 'gross' }) + (m.offen ? '' : kal ? knopf('kalender', `${zeichen('kalender')}Nochmal in den Kalender`, { c: neben, id: m.id }) : wecker(neben));
+  }
+  const was = id => { const n = K.naechstes(A.z, A.now(), A.spiele, id); return n ? (n.st === 'live' ? 'spielt gerade' : `spielt ${K.wann(n.t, A.now(), n.offen)}`) : A.lage === 'leer' ? 'Spielplan gerade nicht erreichbar' : A.lage === 'laedt' && !A.spiele.length ? 'wird geladen' : K.nochVerdeckt(A.z, A.now(), A.spiele, id) ? 'hat gespielt, Ergebnis verdeckt' : 'zurzeit kein Spiel angesetzt'; };
+  function leerTag(tag, n, tv) {
+    if (A.lage === 'leer') return 'Der Spielplan ist gerade nicht erreichbar.';
+    if (A.lage === 'laedt' && !A.spiele.length) return 'Der Spielplan wird geladen.';
+    if (n < 0) return 'An diesem Tag gab es keine Spiele.';
+    const s = K.naechsteTurniere(tag)[0];
+    if (s && s.von <= tag) return s.feed ? `${s.name} läuft. Die Spiele stehen noch nicht fest.` : `${s.name} läuft, zu sehen bei ${tv(s)}. Einzelne Uhrzeiten haben wir dafür nicht.`;
+    return n > 0 && A.spiele.length ? 'Für diesen Tag steht noch kein Spiel fest. Meist kommt der Plan am Abend vorher.' : 'Kein Tennis angesetzt.';
+  }
+  // Einmalige Frage, bis sie beantwortet ist.
+  const frage = c => A.z.gefragt ? '' : `<section class="frage"><h2>Was kannst du empfangen?</h2><p>${A.z.dienste.length ? `Eingestellt: ${A.z.dienste.map(k => D.SENDER[k].name).join(', ')}.` : 'Noch nichts eingestellt.'}</p><div class="tasten">${knopf('passt', 'Das passt', { c })}${knopf('einstellungen', 'Ändern', { c, kk: 'frage' })}</div></section>`;
+  const lexikon = c => knopf('woerter', `${zeichen('buch')}Tennis-Wörter erklärt`, { c, id: '', kk: 'heim' });
+  const rangStand = () => { const t = K.langDatum(K.teile(Date.parse(A.rang[A.tour].stand)).tag); return `Weltrangliste vom ${t}.${rangZeilen().alle.some(x => x[0] > 150) && A.tour === 'wta' ? ` Plätze ab 151 vom ${K.langDatum(D.RANG_ZUSATZ.stand)}.` : ''}`; };
+  // Nachtspiele gehören zum nächsten Datum: „In der Nacht zu Dienstag, 27. Januar“.
+  const tagZeile = m => { const w = K.teile(m.t), x = K.tvTag(m.t); return !m.offen && w.h < 6 ? `In der Nacht zu ${K.wochentag(w.tag)}, ${K.langDatum(w.tag)}` : `${K.tagName(x, A.now())}, ${K.langDatum(x)}`; };
+  const zeigen = (m, c, kk) => knopf('zeige', `${zeichen('auge')}${m.st === 'live' ? 'Spielstand' : 'Ergebnis'} zeigen`, { c, id: m.id, kk });
+  const tvJahr = s => { const t = D.TV[s.tv], n = l => l.map(k => D.SENDER[k].kurz || D.SENDER[k].name).join(', ') + (l.some(k => D.SENDER[k].frei) ? '' : ' (Abo)'); return [t.alle.length ? n(t.alle) : '', t.auswahl.length ? `Ausgewählte Spiele: ${n(t.auswahl)}` : ''].filter(Boolean).join('. '); };
+  Object.assign(A, { tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
+    kannSprechen: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
+    hinweisMoment: () => !moment ? '' : `<p class="nachgestellt">${moment === 'jetzt' ? `Vorschau mit Stand vom ${K.langDatum(K.teile(A.now()).tag)}, ${K.uhr(A.now())} Uhr` : `Vorführung mit echten Spielen: ${K.langDatum(K.teile(A.now()).tag)} 2026, ${K.uhr(A.now())} Uhr.`}</p>`,
+    start(entwurf) {
+      ent = entwurf; wurzel = document.getElementById('app'); A.tab = Object.keys(ent.tabs)[0];
+      document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && tun[b.dataset.act]) { e.preventDefault(); tun[b.dataset.act](b.dataset); } });
+      document.addEventListener('input', e => { if (e.target.id === 'suche') { A.suche = e.target.value; zeichne(); } });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.seite) tun.zurueck(); });
+      document.addEventListener('touchstart', () => {}, { passive: true }); // :active auf iOS
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && !moment) laden(); else planen(); });
+      addEventListener('hashchange', () => location.reload());
+      laden();
+    } });
+  window.App = A;
+})();
