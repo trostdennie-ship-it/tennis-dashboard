@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ball mit Langzeitspur auf dem Blau der App. Alles Wichtige liegt im Kreis, den Android ausschneidet. -->
+  <defs><linearGradient id="s" gradientUnits="userSpaceOnUse" x1="20" y1="492" x2="300" y2="212"><stop offset="0" stop-color="#e3f550" stop-opacity="0"/><stop offset="1" stop-color="#e3f550" stop-opacity=".62"/></linearGradient><clipPath id="k"><circle cx="300" cy="212" r="126"/></clipPath></defs>
+  <path fill="#1f58dd" d="M0 0h512v512H0z"/>
+  <path fill="url(#s)" d="M210.900 122.900 389.100 301.100 120 570 -58 392z"/>
+  <circle cx="300" cy="212" r="126" fill="#e3f550"/>
+  <g clip-path="url(#k)" fill="none" stroke="#fff" stroke-width="17"><circle cx="186" cy="98" r="122"/><circle cx="414" cy="326" r="122"/></g>
+</svg>

@@ -1,116 +1,45 @@
-/* =================================================================
-   Service Worker  ·  macht „Aufschlag" offline-fähig & installierbar
-   -----------------------------------------------------------------
-   Strategie:
-   • App-Dateien (HTML/CSS/JS/Icons): beim ersten Besuch in den Cache.
-     Danach „stale-while-revalidate" – sofort aus dem Cache anzeigen,
-     im Hintergrund aktualisieren.
-   • Schriften (Google Fonts): cache-first, damit sie auch offline da sind.
-   • API-Aufrufe (Live-Daten): NICHT vom Service Worker gecacht – darum
-     kümmert sich die App selbst (localStorage). Bei Offline fällt sie
-     automatisch auf gespeicherte/Demo-Daten zurück.
-
-   ▸ Wenn du Dateien änderst: erhöhe CACHE_VERSION, damit alte Caches
-     verworfen werden.
-   ================================================================= */
-const CACHE_VERSION = 'aufschlag-v7';
-const CORE = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './config.js',
-  './css/styles.css',
-  './js/data.js',
-  './js/icons.js',
-  './js/api.js',
-  './js/live.js',
-  './js/app.js',
-  './data/rankings-atp.json',
-  './data/rankings-wta.json',
-  './icons/favicon.svg',
-  './icons/favicon-32.png',
+/* Aufschlag funktioniert auch ohne Netz. Version und Dateiliste schreibt werkzeug/fassung.mjs, nicht von Hand ändern. */
+const FASSUNG = 'aufschlag-2027-0abcb000d9';
+const DATEIEN = [
+  './app/ansicht.js',
+  './app/app.js',
+  './app/daten.js',
+  './app/flaggen.js',
+  './app/font/geist-ext.woff2',
+  './app/font/geist.woff2',
+  './app/img/a-hart-damen.webp',
+  './app/img/a-hart.webp',
+  './app/img/a-nacht.webp',
+  './app/img/a-rasen-damen.webp',
+  './app/img/a-rasen.webp',
+  './app/img/a-sand-damen.webp',
+  './app/img/a-sand.webp',
+  './app/img/platz-hart.webp',
+  './app/img/platz-nacht.webp',
+  './app/img/platz-rasen.webp',
+  './app/img/platz-sand.webp',
+  './app/kern.js',
+  './app/momente.js',
+  './app/stil.css',
+  './app/zeichen.js',
   './icons/apple-touch-icon.png',
+  './icons/favicon-32.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-192-maskable.png',
-  './icons/icon-512-maskable.png',
+  './index.html',
+  './manifest.webmanifest',
 ];
 
-// ── Installation: Kern-Dateien einzeln cachen (robust) ───────────
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_VERSION);
-    // Einzeln, damit eine fehlende Datei die Installation nicht killt.
-    await Promise.allSettled(CORE.map((url) => cache.add(url)));
-    self.skipWaiting();
-  })());
-});
-
-// ── Aktivierung: alte Caches aufräumen ───────────────────────────
-self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)));
-    await self.clients.claim();
-  })());
-});
-
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-
-  let url;
-  try { url = new URL(req.url); } catch (e) { return; }
-
-  const sameOrigin = url.origin === self.location.origin;
-  const isFont = FONT_HOSTS.includes(url.hostname);
-
-  // Fremde Hosts außer Schriften (z. B. die Tennis-API) nicht anfassen.
-  if (!sameOrigin && !isFont) return;
-
-  // Navigation (Seitenaufruf): erst Netz, dann Cache (offline-tauglich).
-  if (req.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE_VERSION);
-        cache.put('./index.html', fresh.clone());
-        return fresh;
-      } catch (e) {
-        return (await caches.match('./index.html')) || (await caches.match('./')) || Response.error();
-      }
-    })());
-    return;
-  }
-
-  // Tagesdaten (Rangliste): immer zuerst frisch aus dem Netz, Cache nur als
-  // Offline-Reserve – so sieht man möglichst aktuelle Werte.
-  if (sameOrigin && url.pathname.includes('/data/')) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_VERSION);
-      try {
-        const fresh = await fetch(req, { cache: 'no-store' });
-        if (fresh && fresh.status === 200) cache.put(req, fresh.clone());
-        return fresh;
-      } catch (e) {
-        return (await cache.match(req)) || Response.error();
-      }
-    })());
-    return;
-  }
-
-  // Sonst: stale-while-revalidate (Cache sofort, Update im Hintergrund).
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_VERSION);
-    const cached = await cache.match(req);
-    const network = fetch(req).then((res) => {
-      if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors' || res.type === 'opaque')) {
-        cache.put(req, res.clone());
-      }
-      return res;
-    }).catch(() => null);
-    return cached || (await network) || Response.error();
-  })());
+// Erst wenn wirklich alles da ist, löst die neue Fassung die alte ab. So mischen sich nie zwei Stände.
+self.addEventListener('install', e => e.waitUntil(
+  caches.open(FASSUNG).then(c => c.addAll(DATEIEN.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())
+));
+const raeume = () => caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('aufschlag') && k !== FASSUNG).map(k => caches.delete(k))));
+self.addEventListener('activate', e => e.waitUntil(raeume().then(() => self.clients.claim())));
+// Spielplan und Rangliste kommen von einem anderen Server und laufen hier nicht durch.
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const start = e.request.mode === 'navigate' && ['', 'index.html'].includes(e.request.url.replace(self.registration.scope, '').replace(/[?#].*/, ''));
+  if (start) e.waitUntil(raeume()); // Die alte App kann beim Wechsel noch etwas nachgelegt haben.
+  e.respondWith(caches.open(FASSUNG).then(c => c.match(start ? './index.html' : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
 });
