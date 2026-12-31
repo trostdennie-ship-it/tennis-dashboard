@@ -37,7 +37,7 @@ async function messen(p, n) {
     for (const e of document.querySelectorAll('button,summary,input,a')) if (sicht(e) && e.id !== 'suche') { const r = e.getBoundingClientRect(); if (r.width < 47.5 || r.height < 47.5) o.tipp.push(`${e.innerText || e.id} ${r.width | 0}x${r.height | 0}`); }
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let t;
     while (t = w.nextNode()) { const e = t.parentElement; if (!t.data.trim() || !sicht(e) || e.closest('script,style,svg')) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f < 15) o.klein.push(`${t.data.trim().slice(0, 20)} ${f}`);
-      const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); if (r.right > innerWidth + 1 || r.left < -1) o.ab.push(`${t.data.trim().slice(0, 24)} ${r.right | 0}`); }
+      const g = document.createRange(); g.selectNodeContents(t); const r = g.getBoundingClientRect(); if ((r.right > innerWidth + 1 || r.left < -1)) o.ab.push(`${t.data.trim().slice(0, 24)} ${r.right | 0}`); }
     for (const e of document.querySelectorAll('button,.knopf,.teil,.zeit')) if (sicht(e) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') o.ab.push(`in sich: ${e.innerText.slice(0, 24)} ${e.scrollWidth}>${e.clientWidth}`);
     return o;
   });

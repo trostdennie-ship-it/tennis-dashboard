@@ -8,12 +8,24 @@ Gilt für beide Entwürfe in `entwuerfe/`. Die App ist ein Werkzeug: Sie beantwo
 - Zeiten immer in deutscher Zeit. Spiele zwischen 0 und 6 Uhr stehen unter „In der Nacht zu …“.
 - Spielstand und Ergebnis von Lieblingen und gemerkten Spielen bleiben bis 36 Stunden nach Beginn verdeckt, auch über spätere Paarungen. Läuft das nächste Spiel schon, stehen dessen Namen da, sonst würde man es verpassen.
 - Die App behauptet nichts, was sie nicht weiß. Der Kalender öffnet einen Eintrag, bestätigen muss man ihn selbst.
-- Bewegung zeigt Herkunft und Rückmeldung, höchstens 0,35 s, nie eine Endlosschleife. Mit „Bewegung reduzieren“ bleibt nur die Blende.
+- Bewegung zeigt Herkunft und Rückmeldung, höchstens 0,38 s, dazu je Entwurf genau ein großer Auftritt von rund 1 s beim Start, nie eine Endlosschleife. Mit „Bewegung reduzieren“ bleibt nur die Blende.
 
-## A, Der Platz
-Die Oberfläche trägt den Belag des laufenden Turniers: Hartplatz `#1d5180`, Sand `#9e3f22`, Rasen `#38662c`, spielfrei am Abend `#143350`. Ballgelb `#e4f04a` gehört nur dem Hauptknopf und dem Herz. Ein Spiel ist ein Platz von oben, das Netz trennt die Namen. Schrift: Archivo.
+## Gemeinsame Richtung
+Schwarzer Grund, ein starkes Tennisbild, das nach unten in Schwarz ausläuft, darauf eine sehr große Zahl. Weiche dunkle Karten mit Flaggen und Satzergebnis. Genau eine Akzentfarbe je Entwurf.
 
-## B, Das Programm
-Fernsehzeitschrift: Papierweiß, Rot `#b3163a`, Druckschwarz `#1a1416`. Markergelb `#ffe23b` gehört nur Hauptknopf und eigenen Markierungen. Tagesstreifen oben, Spiele nach Uhrzeit. Schrift: Sofia Sans und Sofia Sans Extra Condensed.
+| Vorbild | Übernommenes Muster | Grund |
+|---|---|---|
+| [Tennis-Buchung, uix.vikram](https://pin.it/zE1Zc2xZE) | Langzeitfoto, Satz klein, riesig, klein, dunkles Glas mit heller Kante, ein blauer Knopf | Die Uhrzeit ist die Antwort und darf so groß sein |
+| [Wett-App mit leuchtendem Ball](https://pin.it/619xTMUZs) | schwarzer Ball mit leuchtender Naht als einziges Objekt | sofort Tennis, ohne Person |
+| [Sport-App mit Spielerkarten](https://pin.it/4TcLi0tsp) | Karte mit Flagge, Name, großer Zahl, Tagesleiste | Weltrang auf einen Blick |
+| [Rally, Live-Tennis](https://pin.it/6j7M3s5T0) | Spielkarten mit Flaggen, gewonnene Sätze in Ballgrün | Ergebnis lesbar ohne Regelkenntnis |
 
-Bilder: mit Gemini erzeugt. Schriften: SIL Open Font License, Texte liegen in `entwuerfe/shared/font/`.
+Bewusst anders: keine Fotos echter Spieler und keine Turnierlogos (Bild- und Markenrechte), größere Schrift und Tippflächen als die Vorbilder.
+
+## A, Langzeit
+Schwarz `#000000`, Blau `#2563f0` nur für Hauptknopf und Auswahl, dunkles Glas mit 20 px Unschärfe und verlaufender Lichtkante, Radius 32. Schrift: Geist. Vier Fotos nach Belag des laufenden Turniers. Der große Auftritt: Das Foto zieht aus der Unschärfe scharf.
+
+## B, Matchball
+Blauschwarz `#04070b`, Karten `#0f151d`, Ballgrün `#cdf63f` mit dunkler Schrift für Hauptknopf, Uhrzeit und gewonnene Sätze. Schrift: Figtree. Nur auf der Startseite gibt es ein Band zum Wischen, sonst steht alles untereinander. Der große Auftritt: Die Naht geht an.
+
+Bilder: mit Gemini erzeugt, Personen erfunden und unkenntlich. Schriften: SIL Open Font License, Texte in `entwuerfe/shared/font/`. Flaggen: [circle-flags](https://github.com/HatScripts/circle-flags), MIT. Zeichen: Lucide, ISC. Für Russland und Belarus steht wie auf der Tour eine neutrale Scheibe.

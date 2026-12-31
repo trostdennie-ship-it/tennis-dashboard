@@ -64,28 +64,52 @@
   };
   function antwort() {
     if (!A.spiele.length && A.lage === 'laedt') return { art: 'warten', titel: 'Einen Moment.', zeile: 'Der Spielplan wird geladen.' };
-    if (!A.spiele.length && A.lage === 'leer') return { art: 'stoerung', titel: 'Kein Spielplan.', zeile: 'Die Quelle ist gerade nicht erreichbar. Rangliste und Turniere funktionieren trotzdem.' };
-    return K.antwort(A.z, A.now(), A.spiele);
+    if (!A.spiele.length && A.lage === 'leer') return { art: 'stoerung', titel: 'Kein Spielplan.', zeile: 'Prüfe dein Internet und tippe auf „Neu laden“. Rangliste und Turniere funktionieren trotzdem.' };
+    const a = K.antwort(A.z, A.now(), A.spiele), m = a.m;
+    if (m && m.st === 'live' && !K.zu(A.z, m, A.now())) { // Aufgedeckt zählt der Spielstand mehr als „spielt gerade“
+      const x = K.standSatz(m, a.i).match(/^(.*?\d:\d(?: nach Sätzen)?\.) ?(.*)$/);
+      if (x && /Sätzen/.test(x[1])) return { ...a, titel: x[1], zeile: `${K.knapp(m.p[a.i])} gegen ${K.knapp(m.p[1 - a.i])}`, satz: x[2] };
+      a.satz = K.standSatz(m, a.i);
+    }
+    if (a.art === 'ergebnis' && !a.kommt) a.weiter = weiter(m, m.p[a.i].id);
+    return a;
+  }
+
+  // Gewonnen, aber die nächste Runde hat noch keinen Termin.
+  const RUNDEN = ['Achtelfinale', 'Viertelfinale', 'Halbfinale', 'Finale'];
+  function weiter(m, id) {
+    const i = m.p.findIndex(p => p.id === id), r = RUNDEN.indexOf(m.runde);
+    if (K.sieger(m) !== i || m.runde === 'Finale' || A.now() - m.t > 4 * K.TAG) return '';
+    return `steht ${r < 0 ? 'in der nächsten Runde' : `im ${RUNDEN[r + 1]}`}, Termin folgt`;
   }
 
   /* ---------- Zeichnen ---------- */
-  let ent, wurzel, alt = '';
+  let ent, wurzel, alt = '', quelle = null;
+  // Aufgeklapptes bleibt offen, beim Auffrischen und nach „Zurück“.
+  const klappe = d => d.firstElementChild.textContent + d.parentElement.textContent.slice(0, 40);
+  const aufgeklappt = () => [...wurzel.querySelectorAll('details[open]')].map(klappe);
   function zeichne(richtung) {
     if (!ent) return;
     const html = ent.rahmen(A.seite ? ent.seiten[A.seite.art](A.seite) : ent.tabs[A.tab].sicht());
     document.documentElement.dataset.belag = belag();
     document.documentElement.dataset.schrift = A.z.schrift;
+    document.documentElement.dataset.sicht = A.seite ? A.seite.art : A.tab;
+    if (ent.vorher) ent.vorher(belag(), wessen());
     if (html === alt && !richtung) return;
     alt = html;
-    const offen = richtung ? [] : [...wurzel.querySelectorAll('details[open]')].map(d => d.firstElementChild.textContent + d.parentElement.textContent.slice(0, 40));
-    if (richtung) { ruhe(); if (A.spricht) { A.spricht = false; speechSynthesis.cancel(); } }
+    const offen = richtung === 'zurueck' ? A.zurueckOffen || [] : richtung ? [] : aufgeklappt();
+    if (richtung) { ruhe(); still(); if (A.spricht) { A.spricht = false; speechSynthesis.cancel(); } }
     const f = document.activeElement, fk = f && f.dataset ? f.dataset.k : '', pos = f && f.selectionStart;
     wurzel.innerHTML = html;
-    if (offen.length) for (const d of wurzel.querySelectorAll('details')) if (offen.includes(d.firstElementChild.textContent + d.parentElement.textContent.slice(0, 40))) d.open = true;
+    if (offen.length) for (const d of wurzel.querySelectorAll('details')) if (offen.includes(klappe(d))) d.open = true;
     const inhalt = wurzel.querySelector('[data-inhalt]');
     if (richtung) {
       scrollTo(0, richtung === 'zurueck' && A.seiteZurueckY || 0);
       if (inhalt) { inhalt.classList.add('kommt-' + richtung); const h = inhalt.querySelector('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+      if (inhalt && richtung === 'vor' && quelle && inhalt.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const b = inhalt.getBoundingClientRect(), q = quelle, unten = Math.max(0, innerHeight - q.bottom);
+        inhalt.animate([{ clipPath: `inset(${Math.max(0, q.top - b.top)}px ${Math.max(0, b.right - q.right)}px ${Math.max(0, inhalt.offsetHeight - innerHeight + unten)}px ${Math.max(0, q.left - b.left)}px round 28px)`, opacity: .2 }, { opacity: 1, offset: .5 }, { clipPath: 'inset(0 0 0 0 round 0)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.32,.72,0,1)' });
+      }
     } else if (fk) {
       const n = wurzel.querySelector(`[data-k="${CSS.escape(fk)}"]`);
       if (n) { n.focus({ preventScroll: true }); if (n.type === 'search' && pos != null) n.setSelectionRange(pos, pos); }
@@ -96,6 +120,8 @@
     if (A.seite && A.seite.art === 'spiel') { const m = spiel(A.seite.id); if (m) return m.tu.belag; }
     return K.belagJetzt(A.z, A.now(), A.spiele);
   }
+  // Herren oder Damen: danach richtet sich das Foto.
+  function wessen() { const s = A.seite, m = s && s.art === 'spiel' ? spiel(s.id) : s && s.art === 'spieler' ? s : antwort().m; return (m && m.tour) || 'atp'; }
   const spiel = id => A.spiele.find(m => m.id === id);
   // Verlauf: Zurück-Knopf, Wischgeste und Browser gehen denselben Weg. Während ein Sprung läuft, wartet das nächste Tippen.
   const stapel = [];
@@ -108,14 +134,14 @@
   function gelandet() { clearTimeout(springt); springt = 0; const d = danach; danach = null; if (d) d(); }
   function gehe(seite) {
     if (springt) { const d = danach; danach = () => { if (d) d(); gehe(seite); }; return; }
-    stapel.push({ seite: A.seite, y: scrollY });
+    stapel.push({ seite: A.seite, y: scrollY, offen: aufgeklappt() });
     A.seite = seite;
     try { history.pushState({ n: stapel.length }, ''); } catch { /* Vorschau ohne Verlauf */ }
     zeichne('vor');
   }
   function zurueck() {
     const s = stapel.pop();
-    A.seite = s ? s.seite : null; A.seiteZurueckY = s ? s.y : 0;
+    A.seite = s ? s.seite : null; A.seiteZurueckY = s ? s.y : 0; A.zurueckOffen = s ? s.offen : [];
     zeichne('zurueck');
   }
   addEventListener('popstate', e => { if (springt) return gelandet(); if (stapel.length > ((e.state && e.state.n) || 0)) zurueck(); });
@@ -149,10 +175,21 @@
     setTimeout(() => URL.revokeObjectURL(url), 30e3);
   }
 
+  // Der Ansagetext darf kein Ergebnis behalten, das auf dem Schirm wieder verdeckt oder verlassen ist.
+  function still(text) { const a = document.getElementById('ansage'); if (a) a.textContent = text || ''; }
+  // Nach dem Aufdecken: ansagen und den Fokus dorthin setzen, wo das Ergebnis jetzt steht.
+  function gezeigt(m) {
+    const i = K.folge(A.z, m.p)[0], a = document.getElementById('ansage');
+    a.textContent = m.st === 'live' ? K.standSatz(m, i) : K.ergebnisSatz(m);
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const oben = A.seite ? A.seite.art === 'spiel' : antwort().m === m, z = (!oben && wurzel.querySelector(`main [data-act=spiel][data-id="${CSS.escape(m.id)}"]`)) || wurzel.querySelector('h1');
+    if (z) { if (z.tagName === 'H1') z.tabIndex = -1; z.focus({ preventScroll: true }); }
+  }
+
   const TOUR = { atp: 'Herren', wta: 'Damen' };
   const wechsel = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
   const tun = {
-    tab(d) { if (stapel.length) { const n = stapel.length; stapel.length = 0; spring(n); } A.seite = null; A.suche = ''; const g = A.tab === d.id; A.tab = d.id; A.tag = 0; A.alle = false; zeichne(g ? 'zurueck' : 'neben'); },
+    tab(d) { still(); if (stapel.length) { const n = stapel.length; stapel.length = 0; spring(n); } A.seite = null; A.suche = ''; const g = A.tab === d.id; A.tab = d.id; A.tag = 0; A.alle = false; zeichne(g ? 'zurueck' : 'neben'); },
     zurueck() { if (!springt && stapel.length) spring(1, zurueck); },
     spiel(d) { gehe({ art: 'spiel', id: d.id }); },
     spieler(d) { gehe({ art: 'spieler', id: d.id, n: d.n, tour: d.tour }); },
@@ -160,7 +197,8 @@
     woerter(d) { gehe({ art: 'woerter', wort: d.id }); },
     tag(d) { A.tag = +d.id; A.alle = false; zeichne(); const l = document.querySelector('.tagleiste'); if (l) scrollTo({ top: l.getBoundingClientRect().top + scrollY, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
     alle() { A.alle = !A.alle; zeichne(); },
-    zeige(d) { const m = A.spiel(d.id), k = m && m.st === 'live' ? 'live' + d.id : d.id; if (!A.z.gezeigt.includes(k)) A.z.gezeigt = [...A.z.gezeigt, k].slice(-200); sichern(); zeichne(); },
+    zeige(d) { const m = A.spiel(d.id), k = m && m.st === 'live' ? 'live' + d.id : d.id; if (!A.z.gezeigt.includes(k)) A.z.gezeigt = [...A.z.gezeigt, k].slice(-200); sichern(); zeichne(); if (m) gezeigt(m); },
+    verdecke(d) { A.z.gezeigt = A.z.gezeigt.filter(x => x !== d.id && x !== 'live' + d.id); sichern(); zeichne(); still('Wieder verdeckt.'); const n = [...wurzel.querySelectorAll('[data-act=zeige]')].find(e => e.dataset.id === d.id); if (n) n.focus({ preventScroll: true }); },
     merken(d) {
       const m = spiel(d.id); if (!m) return;
       if (m.id in A.z.gemerkt) { const k = m.id in A.z.kal; delete A.z.gemerkt[m.id]; delete A.z.kal[m.id]; sichern(); zeichne(); return sag(k ? 'Erinnerung entfernt. Den Eintrag löschst du in deinem Kalender.' : ent.worte.weg); }
@@ -176,11 +214,13 @@
     passt() { A.z.gefragt = true; sichern(); zeichne(); sag('Gespeichert. Ändern kannst du das jederzeit in den Einstellungen.'); },
     liebling(d) {
       const i = A.z.lieblinge.findIndex(l => l[0] === d.id);
-      if (i < 0) A.z.lieblinge.push([d.id, d.n, d.tour]); else A.z.lieblinge.splice(i, 1);
+      // Was schon offen dastand, bleibt offen.
+      if (i < 0) { for (const m of A.spiele) if (m.p.some(p => p.id === d.id) && m.st !== 'vor' && !K.zu(A.z, m, A.now())) A.z.gezeigt = [...A.z.gezeigt, m.st === 'live' ? 'live' + m.id : m.id].slice(-200); A.z.lieblinge.push([d.id, d.n, d.tour]); } else A.z.lieblinge.splice(i, 1);
       sichern(); zeichne(); sag(i < 0 ? `${d.n} ist jetzt ein Liebling.` : `${d.n} ist kein Liebling mehr.`, i < 0 ? null : ['Rückgängig', 'liebling-zurueck', JSON.stringify([d.id, d.n, d.tour])]);
     },
     'liebling-zurueck'(d) { const l = JSON.parse(d.id); if (!K.istLiebling(A.z, l[0])) A.z.lieblinge.push(l); sichern(); zeichne(); tun['nachricht-zu'](); },
     dienst(d) { wechsel(A.z.dienste, d.id); A.z.gefragt = true; sichern(); zeichne(); },
+    'alle-verdecken'() { still(); A.z.alleVerdecken = !A.z.alleVerdecken; sichern(); zeichne(); },
     verdecken() { A.z.verdecken = !A.z.verdecken; sichern(); zeichne(); },
     schrift(d) { A.z.schrift = +d.id; sichern(); zeichne(); },
     tour(d) { A.tour = d.id; A.rangMehr = 20; zeichne(); },
@@ -213,7 +253,7 @@
     const f = l.filter(x => (!A.nurDe || x[5] === 'Deutschland') && (!q || (x[4] + ' ' + x[5]).toLowerCase().includes(q)));
     // Nichts gefunden: „zwerew“ klingt wie „Zverev“.
     if (q.length > 2 && !f.length) {
-      const k = klang(q), nah = l.map(x => [Math.min(...x[4].split(' ').map(w => abstand(k, klang(w)))), x]).filter(x => x[0] <= (k.length > 5 ? 2 : k.length > 3 ? 1 : 0)).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
+      const k = klang(q), nah = l.map(x => [Math.min(...x[4].split(' ').map(w => abstand(k, klang(w)))), x]).filter(x => x[0] <= (k.length > 6 ? 2 : k.length > 3 ? 1 : 0)).sort((a, b) => a[0] - b[0]).slice(0, 5).map(x => x[1]);
       if (nah.length) return { alle: nah, sicht: nah, mehr: false, aehnlich: true };
     }
     if (q) { const vorn = x => x[4].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ').some(w => w.startsWith(q)) ? 0 : 1; f.sort((a, b) => vorn(a) - vorn(b)); }
@@ -237,12 +277,12 @@
   const einstellungen = () => {
     const paar = (id, titel, text, an) => `<li>${knopf(id[0], `<span class="feld-text"><b>${titel}</b>${text ? `<span>${text}</span>` : ''}</span><span class="schalter" aria-hidden="true"></span>`, { c: 'zeile-schalter', id: id[1], an })}</li>`;
     return `<h1>Einstellungen</h1>
+      <section><h2>Schriftgröße</h2><div class="wahl" role="group" aria-label="Schriftgröße">${['Normal', 'Groß', 'Sehr groß'].map((n, i) => knopf('schrift', n, { c: `teil gr${i}`, id: i, an: A.z.schrift === i })).join('')}</div></section>
       <section><h2>Meine Lieblinge</h2><ul class="felder">${A.z.lieblinge.map(l => `<li class="liebling-zeile"><span>${esc(l[1])}</span>${knopf('liebling', 'Entfernen', { c: 'knopf klein', id: l[0], n: l[1], tour: l[2], label: `${l[1]} entfernen` })}</li>`).join('') || '<li class="leer">Noch niemand ausgewählt.</li>'}</ul>
         ${knopf('tab', `${zeichen('plus')}Aus der Rangliste wählen`, { c: 'knopf', id: 'rang', kk: 'wahl' })}</section>
       <section><h2>Was kannst du empfangen?</h2><p>Danach zeigt die App bei jedem Spiel, ob du es sehen kannst.</p>
         <ul class="felder">${Object.entries(D.SENDER).map(([k, s]) => paar(['dienst', k], s.name, s.frei ? 'kostenlos' : 'mit Abo oder Pass', A.z.dienste.includes(k))).join('')}</ul></section>
-      <section><h2>Nichts verraten</h2><ul class="felder">${paar(['verdecken', ''], 'Ergebnisse verdecken', `Bei Lieblingen und ${ent.worte.merk} Spielen stehen Spielstand und Ergebnis erst da, wenn du sie antippst. Das gilt bis 36 Stunden nach Spielbeginn.`, A.z.verdecken)}</ul></section>
-      <section><h2>Schriftgröße</h2><div class="wahl" role="group" aria-label="Schriftgröße">${['Normal', 'Groß', 'Sehr groß'].map((n, i) => knopf('schrift', n, { c: `teil gr${i}`, id: i, an: A.z.schrift === i })).join('')}</div></section>
+      <section><h2>Nichts verraten</h2><ul class="felder">${paar(['verdecken', ''], 'Ergebnisse verdecken', `Bei Lieblingen und ${ent.worte.merk} Spielen stehen Spielstand und Ergebnis erst da, wenn du sie antippst. Das gilt bis 36 Stunden nach Spielbeginn.`, A.z.verdecken)}${A.z.verdecken ? paar(['alle-verdecken', ''], 'Auch alle anderen Spiele', 'Dann ist jedes Ergebnis erst einmal verdeckt.', A.z.alleVerdecken) : ''}</ul></section>
       <section><h2>Tennis-Wörter</h2><p>Von Aufschlag bis Tie-Break, kurz erklärt.</p>${knopf('woerter', `${zeichen('buch')}Wörter ansehen`, { id: '' })}</section>
       <section class="herkunft"><h2>Woher die Angaben kommen</h2><p>Spiele, Ergebnisse und Rangliste: ESPN. Sender und Termine: von Hand gepflegt, Stand ${D.STAND_TV}. Kurzfristige Änderungen im Fernsehprogramm sind möglich.</p></section>`;
   };
@@ -250,12 +290,25 @@
 
   const empf = m => { const e = K.empfang(m.tu.tv, A.z.dienste); return K.teile(m.t).tag < '2027' ? { ...e, offen: '' } : e; };
   // Ein Knopf, ein Weg: „Erinnern“ merkt das Spiel und erstellt den Kalendereintrag mit Wecker.
-  function erinnern(m, w, haupt, neben, an_) {
+  function erinnern(m, w, haupt, neben, an_, kurz) {
     const an = m.id in A.z.gemerkt, kal = m.id in A.z.kal, wecker = c => knopf('kalender', `${zeichen('glocke')}Erinnern`, { c, id: m.id });
     if (!an) return m.offen ? knopf('merken', `${zeichen(w[0])}${w[1]}`, { c: haupt, id: m.id, an, kk: 'gross' }) : wecker(haupt);
-    return knopf('merken', `${zeichen('haken')}${w[2]}`, { c: an_, id: m.id, an, kk: 'gross' }) + (m.offen ? '' : kal ? knopf('kalender', `${zeichen('kalender')}Nochmal in den Kalender`, { c: neben, id: m.id }) : wecker(neben));
+    return knopf('merken', `${zeichen('haken')}${w[2]}`, { c: an_, id: m.id, an, kk: 'gross' }) + (m.offen ? '' : kal ? knopf('kalender', `${zeichen('kalender')}${kurz ? 'Kalender öffnen' : 'Nochmal in den Kalender'}`, { c: neben, id: m.id }) : wecker(neben));
   }
-  const was = id => { const n = K.naechstes(A.z, A.now(), A.spiele, id); return n ? (n.st === 'live' ? 'spielt gerade' : `spielt ${K.wann(n.t, A.now(), n.offen)}`) : A.lage === 'leer' ? 'Spielplan gerade nicht erreichbar' : A.lage === 'laedt' && !A.spiele.length ? 'wird geladen' : K.nochVerdeckt(A.z, A.now(), A.spiele, id) ? 'hat gespielt, Ergebnis verdeckt' : 'zurzeit kein Spiel angesetzt'; };
+  // Dieselbe Aktion in jeder Spielzeile.
+  const glocke = (m, c, c2 = c) => m.id in A.z.gemerkt ? knopf('merken', `${zeichen('haken')}<span>Gemerkt</span>`, { c: c2, id: m.id, an: true, kk: 'l' }) : m.offen ? knopf('merken', `${zeichen('plus')}<span>Merken</span>`, { c, id: m.id, an: false, kk: 'l' }) : knopf('kalender', `${zeichen('glocke')}<span>Erinnern</span>`, { c, id: m.id, kk: 'l' });
+  const wecker = m => m.id in A.z.kal ? ['Im Kalender bestätigen, dann klingelt es um', `${K.uhr(m.t - 15 * 60e3)} Uhr`] : null;
+  // Sender als Zeilen: Name, dann wie sicher und was es kostet.
+  function sender(m) {
+    const tv = D.TV[m.tu.tv] || D.TV.tour, d = A.z.dienste, name = l => l.map(k => D.SENDER[k].name).join(' oder '), frei = l => l.every(k => D.SENDER[k].frei) ? 'kostenlos' : 'mit Abo';
+    const alle = tv.alle.filter(k => d.includes(k)), teil = tv.auswahl.filter(k => d.includes(k));
+    const z = alle.length ? [[name(alle), 'Kannst du sehen', 'ja']] : [...(tv.alle.length ? [[name(tv.alle), `Zeigt es sicher, ${frei(tv.alle)}`, 'nein']] : []), ...(teil.length ? [[name(teil), `Zeigt es vielleicht, ${frei(teil)}`, 'vielleicht']] : tv.alle.length ? [] : [[name(tv.auswahl), `Zeigt einzelne Spiele, ${frei(tv.auswahl)}`, 'nein']])];
+    return `<span class="sender-zeilen">${z.map(x => `<span class="${x[2]}"><b>${esc(x[0])}</b> <span>${x[1]}</span></span>`).join('')}</span>`;
+  }
+  const kopfStand = () => ({ laedt: 'wird geladen', frisch: `Stand ${K.uhr(A.stand)} Uhr`, halb: `Stand ${K.uhr(A.stand)} Uhr` }[A.lage] || 'keine Verbindung');
+  // Aufgedecktes lässt sich wieder verdecken.
+  const wieder = (m, c) => !K.zu(A.z, m, A.now()) && K.zu({ ...A.z, gezeigt: [] }, m, A.now()) ? knopf('verdecke', 'Wieder verdecken', { c, id: m.id }) : '';
+  const was = id => { const n = K.naechstes(A.z, A.now(), A.spiele, id); return n ? (n.st === 'live' ? 'spielt gerade' : `spielt ${K.wann(n.t, A.now(), n.offen)}`) : A.lage === 'leer' ? 'Spielplan gerade nicht erreichbar' : A.lage === 'laedt' && !A.spiele.length ? 'wird geladen' : K.nochVerdeckt(A.z, A.now(), A.spiele, id) ? 'hat gespielt, Ergebnis verdeckt' : (l => l && weiter(l, id))(A.spiele.filter(m => m.st === 'aus' && m.p.some(p => p.id === id)).pop()) || 'zurzeit kein Spiel angesetzt'; };
   function leerTag(tag, n, tv) {
     if (A.lage === 'leer') return 'Der Spielplan ist gerade nicht erreichbar.';
     if (A.lage === 'laedt' && !A.spiele.length) return 'Der Spielplan wird geladen.';
@@ -267,17 +320,26 @@
   // Einmalige Frage, bis sie beantwortet ist.
   const frage = c => A.z.gefragt ? '' : `<section class="frage"><h2>Was kannst du empfangen?</h2><p>${A.z.dienste.length ? `Eingestellt: ${A.z.dienste.map(k => D.SENDER[k].name).join(', ')}.` : 'Noch nichts eingestellt.'}</p><div class="tasten">${knopf('passt', 'Das passt', { c })}${knopf('einstellungen', 'Ändern', { c, kk: 'frage' })}</div></section>`;
   const lexikon = c => knopf('woerter', `${zeichen('buch')}Tennis-Wörter erklärt`, { c, id: '', kk: 'heim' });
+  const punkte = n => n ? `, <span class="ganz">${n.toLocaleString('de-DE')} Punkte</span>` : '';
+  const niemand = () => `<p class="lead">Niemand mit „${esc(A.suche)}“ gefunden. Die Liste reicht bis Platz 150, dazu kommen einige deutsche Namen.</p>`;
   const rangStand = () => { const t = K.langDatum(K.teile(Date.parse(A.rang[A.tour].stand)).tag); return `Weltrangliste vom ${t}.${rangZeilen().alle.some(x => x[0] > 150) && A.tour === 'wta' ? ` Plätze ab 151 vom ${K.langDatum(D.RANG_ZUSATZ.stand)}.` : ''}`; };
   // Nachtspiele gehören zum nächsten Datum: „In der Nacht zu Dienstag, 27. Januar“.
   const tagZeile = m => { const w = K.teile(m.t), x = K.tvTag(m.t); return !m.offen && w.h < 6 ? `In der Nacht zu ${K.wochentag(w.tag)}, ${K.langDatum(w.tag)}` : `${K.tagName(x, A.now())}, ${K.langDatum(x)}`; };
   const zeigen = (m, c, kk) => knopf('zeige', `${zeichen('auge')}${m.st === 'live' ? 'Spielstand' : 'Ergebnis'} zeigen`, { c, id: m.id, kk });
   const tvJahr = s => { const t = D.TV[s.tv], n = l => l.map(k => D.SENDER[k].kurz || D.SENDER[k].name).join(', ') + (l.some(k => D.SENDER[k].frei) ? '' : ' (Abo)'); return [t.alle.length ? n(t.alle) : '', t.auswahl.length ? `Ausgewählte Spiele: ${n(t.auswahl)}` : ''].filter(Boolean).join('. '); };
-  Object.assign(A, { tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
+  // Flagge als runde Fläche, die Länder stehen immer auch als Wort dabei.
+  const FL = window.Flaggen || {}, blatt = document.createElement('style');
+  blatt.textContent = Object.values(FL).map(([c, svg]) => `.f-${c}{background-image:url("data:image/svg+xml,${encodeURIComponent(svg)}")}`).join('');
+  document.head.append(blatt);
+  const flagge = land => `<i class="flagge${FL[land] ? ' f-' + FL[land][0] : ''}" aria-hidden="true"></i>`;
+  // „Zverev spielt heute Nacht um 3:45 Uhr.“ → davor, große Zahl, danach. Ohne Zahl bleibt der Satz ganz.
+  const zerlege = t => { const x = t.match(/^(.*?) ?(\d+:\d+) ?(.*)$/); return x ? { vor: x[1], zahl: x[2], nach: x[3] } : null; };
+  Object.assign(A, { punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
     kannSprechen: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
     hinweisMoment: () => !moment ? '' : `<p class="nachgestellt">${moment === 'jetzt' ? `Vorschau mit Stand vom ${K.langDatum(K.teile(A.now()).tag)}, ${K.uhr(A.now())} Uhr` : `Vorführung mit echten Spielen: ${K.langDatum(K.teile(A.now()).tag)} 2026, ${K.uhr(A.now())} Uhr.`}</p>`,
     start(entwurf) {
-      ent = entwurf; wurzel = document.getElementById('app'); A.tab = Object.keys(ent.tabs)[0];
-      document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && tun[b.dataset.act]) { e.preventDefault(); tun[b.dataset.act](b.dataset); } });
+      ent = entwurf; wurzel = document.getElementById('app'); document.body.append(Object.assign(document.createElement('p'), { id: 'ansage', className: 'nur-ton', role: 'status' })); A.tab = Object.keys(ent.tabs)[0];
+      document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); quelle = b ? b.getBoundingClientRect() : null; if (b && tun[b.dataset.act]) { e.preventDefault(); tun[b.dataset.act](b.dataset); } });
       document.addEventListener('input', e => { if (e.target.id === 'suche') { A.suche = e.target.value; zeichne(); } });
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.seite) tun.zurueck(); });
       document.addEventListener('touchstart', () => {}, { passive: true }); // :active auf iOS

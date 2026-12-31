@@ -172,13 +172,14 @@
   }
 
   /* ---------- Zustand ---------- */
-  const STANDARD = { lieblinge: [['2375', 'Alexander Zverev', 'atp'], ['5260', 'Eva Lys', 'wta']], dienste: ['euro', 'joyn', 'df1', 'tch'], verdecken: true, schrift: 0, gemerkt: {}, kal: {}, gezeigt: [] };
+  const STANDARD = { lieblinge: [['2375', 'Alexander Zverev', 'atp'], ['5260', 'Eva Lys', 'wta']], dienste: ['euro', 'joyn', 'df1', 'tch'], verdecken: true, alleVerdecken: false, schrift: 0, gemerkt: {}, kal: {}, gezeigt: [] };
   const istLiebling = (z, id) => z.lieblinge.some(l => l[0] === id);
   const lieblingIn = (z, m) => { const i = z.lieblinge.map(l => m.p.findIndex(p => p.id === l[0])).filter(x => x >= 0); return i.length ? i[0] : -1; };
   // Verdeckt: Spiel eines Lieblings oder ein gemerktes Spiel, jünger als 36 Stunden, noch nicht aufgedeckt.
-  const verdeckt = (z, m, now) => z.verdecken && m.st === 'aus' && now - m.t < 36 * STD && !z.gezeigt.includes(m.id) && (lieblingIn(z, m) >= 0 || m.id in z.gemerkt);
+  const betrifft = (z, m) => z.alleVerdecken || lieblingIn(z, m) >= 0 || m.id in z.gemerkt;
+  const verdeckt = (z, m, now) => z.verdecken && m.st === 'aus' && now - m.t < 36 * STD && !z.gezeigt.includes(m.id) && betrifft(z, m);
   // Läuft ein solches Spiel gerade, bleibt der Spielstand ebenso verdeckt, bis man ihn sehen will.
-  const zu = (z, m, now) => verdeckt(z, m, now) || (z.verdecken && m.st === 'live' && !z.gezeigt.includes('live' + m.id) && (lieblingIn(z, m) >= 0 || m.id in z.gemerkt));
+  const zu = (z, m, now) => verdeckt(z, m, now) || (z.verdecken && m.st === 'live' && !z.gezeigt.includes('live' + m.id) && betrifft(z, m));
   // Eine spätere Paarung würde das verdeckte Ergebnis verraten: dann stehen beide Namen da.
   function paarung(z, m, now, spiele) {
     return m.p.map(p => {
