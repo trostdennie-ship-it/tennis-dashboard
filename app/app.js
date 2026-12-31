@@ -15,7 +15,7 @@
     esc, zeichen, moment,
     z: { ...JSON.parse(JSON.stringify(K.STANDARD)), ...(moment ? {} : brauchbar(lager.lies(KEY))) },
     spiele: [], stand: 0, lage: 'laedt', rang: M.rang,
-    tab: '', seite: null, tag: 0, tour: 'atp', suche: '', nurDe: false, rangMehr: 20, alle: false, spricht: false, nachricht: null,
+    tab: '', seite: null, tag: 0, tour: 'atp', suche: '', nurDe: false, rangMehr: 20, alle: false, nachricht: null,
     now: () => moment ? (M[moment].jetzt || M[moment].stand) : Date.now(),
   };
   if (wahl.get('s')) A.z.schrift = +wahl.get('s');
@@ -75,8 +75,8 @@
   // App geöffnet, aus dem Hintergrund geholt oder wieder im Netz: sofort neue Daten.
   function geoeffnet() {
     if (moment || document.hidden) return;
+    if (Date.now() - A.stand < 5e3 && /frisch|halb/.test(A.lage)) return planen(); // mehrere Signale beim selben Öffnen
     patzer = 0;
-    if (Date.now() - A.stand < 5e3) return planen(); // mehrere Signale beim selben Öffnen
     if (A.stand && Date.now() - A.stand > 60e3) A.lage = 'holt';
     laden();
   }
@@ -127,7 +127,7 @@
     if (html === alt && !richtung) return;
     alt = html;
     const offen = richtung === 'zurueck' ? A.zurueckOffen || [] : richtung ? [] : aufgeklappt();
-    if (richtung) { ruhe(); still(); if (A.spricht) { A.spricht = false; speechSynthesis.cancel(); } }
+    if (richtung) { ruhe(); still(); }
     const f = document.activeElement, fk = f && f.dataset ? f.dataset.k : '', pos = f && f.selectionStart;
     wurzel.innerHTML = html;
     if (offen.length) for (const d of wurzel.querySelectorAll('details')) if (offen.includes(klappe(d))) d.open = true;
@@ -184,17 +184,6 @@
     n.innerHTML = `<p>${esc(text)}</p>${knopf ? `<button data-act="${knopf[1]}" data-id="${esc(knopf[2] || '')}">${esc(knopf[0])}</button>` : ''}<button class="zu" data-act="nachricht-zu" aria-label="Hinweis schließen">${zeichen('kreuz')}</button>`;
     n.classList.add('da');
     clearTimeout(nUhr); nUhr = setTimeout(() => n.classList.remove('da'), ms || (knopf ? 9000 : 4500));
-  }
-
-  /* ---------- Vorlesen ---------- */
-  function sprich(text) {
-    const s = window.speechSynthesis;
-    if (A.spricht) { s.cancel(); A.spricht = false; return zeichne(); }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'de-DE'; u.rate = .95;
-    const v = s.getVoices().find(x => x.lang === 'de-DE'); if (v) u.voice = v;
-    u.onend = u.onerror = () => { A.spricht = false; zeichne(); };
-    A.spricht = true; s.cancel(); s.speak(u); zeichne();
   }
 
   function kalender(id) {
@@ -262,7 +251,6 @@
     deutsche() { A.nurDe = !A.nurDe; zeichne(); },
     mehr() { A.rangMehr = 200; zeichne(); },
     leeren() { A.suche = ''; zeichne(); },
-    sprich() { sprich(K.vorleseText(A.z, A.now(), A.spiele)); },
     neu() { laden(true); },
     'nachricht-zu'() { ruhe(); },
   };
@@ -379,7 +367,6 @@
   // „Zverev spielt heute Nacht um 3:45 Uhr.“ → davor, große Zahl, danach. Ohne Zahl bleibt der Satz ganz.
   const zerlege = t => { const x = t.match(/^(.*?) ?(\d+:\d+) ?(.*)$/); return x ? { vor: x[1], zahl: x[2], nach: x[3] } : null; };
   Object.assign(A, { kanal, punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, umzug, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
-    kannSprechen: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
     // Vorführung mit festem Zeitpunkt: steht statt der Uhrzeit im Kopf, damit nichts über dem Bild liegt.
     kopfZeit: () => !moment ? kopfStand() : (d => `${moment === 'jetzt' ? 'Vorschau' : 'Vorführung'} vom<br>${d.split('-').reverse().map(Number).join('.')}, ${K.uhr(A.now())}`)(K.teile(A.now()).tag),
     start(entwurf) {
