@@ -1,5 +1,5 @@
 /* Aufschlag funktioniert auch ohne Netz. Version und Dateiliste schreibt werkzeug/fassung.mjs, nicht von Hand ändern. */
-const FASSUNG = 'aufschlag-2027-9e0f404a83';
+const FASSUNG = 'aufschlag-2027-0561310223';
 const DATEIEN = [
   './app/ansicht.js',
   './app/app.js',
