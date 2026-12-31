@@ -144,6 +144,7 @@
     A.seite = s ? s.seite : null; A.seiteZurueckY = s ? s.y : 0; A.zurueckOffen = s ? s.offen : [];
     zeichne('zurueck');
   }
+  try { history.scrollRestoration = 'manual'; } catch { /* dann ordnet der Browser selbst */ }
   addEventListener('popstate', e => { if (springt) return gelandet(); if (stapel.length > ((e.state && e.state.n) || 0)) zurueck(); });
 
   let nUhr = 0;
@@ -189,7 +190,7 @@
   const TOUR = { atp: 'Herren', wta: 'Damen' };
   const wechsel = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
   const tun = {
-    tab(d) { still(); if (stapel.length) { const n = stapel.length; stapel.length = 0; spring(n); } A.seite = null; A.suche = ''; const g = A.tab === d.id; A.tab = d.id; A.tag = 0; A.alle = false; zeichne(g ? 'zurueck' : 'neben'); },
+    tab(d) { still(); if (stapel.length) { const n = stapel.length; stapel.length = 0; spring(n); } A.seite = null; A.suche = ''; A.seiteZurueckY = 0; A.zurueckOffen = []; const g = A.tab === d.id; A.tab = d.id; A.tag = 0; A.alle = false; zeichne(g ? 'zurueck' : 'neben'); },
     zurueck() { if (!springt && stapel.length) spring(1, zurueck); },
     spiel(d) { gehe({ art: 'spiel', id: d.id }); },
     spieler(d) { gehe({ art: 'spieler', id: d.id, n: d.n, tour: d.tour }); },
@@ -201,16 +202,21 @@
     verdecke(d) { A.z.gezeigt = A.z.gezeigt.filter(x => x !== d.id && x !== 'live' + d.id); sichern(); zeichne(); still('Wieder verdeckt.'); const n = [...wurzel.querySelectorAll('[data-act=zeige]')].find(e => e.dataset.id === d.id); if (n) n.focus({ preventScroll: true }); },
     merken(d) {
       const m = spiel(d.id); if (!m) return;
-      if (m.id in A.z.gemerkt) { const k = m.id in A.z.kal; delete A.z.gemerkt[m.id]; delete A.z.kal[m.id]; sichern(); zeichne(); return sag(k ? 'Erinnerung entfernt. Den Eintrag löschst du in deinem Kalender.' : ent.worte.weg); }
+      if (m.id in A.z.gemerkt) { const vorher = JSON.stringify([m.id, A.z.kal[m.id] || 0, A.z.fest[m.id] || 0]), k = m.id in A.z.fest; for (const x of ['gemerkt', 'kal', 'fest']) delete A.z[x][m.id]; sichern(); zeichne(); return sag(k ? 'Entfernt. Den Eintrag löschst du in deinem Kalender.' : 'Nicht mehr gemerkt.', ['Rückgängig', 'merken-zurueck', vorher]); }
       const alt = Object.keys(A.z.gemerkt); if (alt.length > 60) delete A.z.gemerkt[alt[0]];
       A.z.gemerkt[m.id] = m.t; sichern(); zeichne();
       sag(ent.worte.da, m.st === 'vor' && !m.offen ? ['Erinnern', 'kalender', m.id] : null);
     },
     kalender(d) {
       const m = spiel(d.id); if (!m) return;
-      A.z.gemerkt[m.id] = A.z.kal[m.id] = m.t; sichern(); zeichne();
-      kalender(d.id); sag(`Bestätige den Eintrag in deinem Kalender. Dann klingelt es um ${K.uhr(m.t - 15 * 60e3)} Uhr, 15 Minuten vorher.`, null, 9000);
+      A.z.gemerkt[m.id] = A.z.kal[m.id] = m.t; sichern(); zeichne(); kalender(d.id);
+      // Wo der nächste Schritt schon auf dem Schirm steht, reicht die Ansage. Aus einer Liste heraus sagt es der Hinweis.
+      const text = 'Noch ein Schritt: Tippe in deinem Kalender auf „Hinzufügen“.';
+      if (A.seite ? A.seite.art === 'spiel' : antwort().m === m) still(text); else sag(text, ['Ansehen', 'spiel', m.id]);
     },
+    // Ob der Eintrag wirklich im Kalender steht, weiß nur sie selbst.
+    eingetragen(d) { const m = spiel(d.id); if (!m) return; A.z.fest[m.id] = m.t; sichern(); zeichne(); still(`Dein Kalender erinnert dich um ${K.uhr(m.t - 15 * 60e3)} Uhr.`); },
+    'merken-zurueck'(d) { const [id, kal, fest] = JSON.parse(d.id), m = spiel(id); if (m) { A.z.gemerkt[id] = m.t; if (kal) A.z.kal[id] = kal; if (fest) A.z.fest[id] = fest; } sichern(); zeichne(); ruhe(); },
     passt() { A.z.gefragt = true; sichern(); zeichne(); sag('Gespeichert. Ändern kannst du das jederzeit in den Einstellungen.'); },
     liebling(d) {
       const i = A.z.lieblinge.findIndex(l => l[0] === d.id);
@@ -279,7 +285,7 @@
     return `<h1>Einstellungen</h1>
       <section><h2>Schriftgröße</h2><div class="wahl" role="group" aria-label="Schriftgröße">${['Normal', 'Groß', 'Sehr groß'].map((n, i) => knopf('schrift', n, { c: `teil gr${i}`, id: i, an: A.z.schrift === i })).join('')}</div></section>
       <section><h2>Meine Lieblinge</h2><ul class="felder">${A.z.lieblinge.map(l => `<li class="liebling-zeile"><span>${esc(l[1])}</span>${knopf('liebling', 'Entfernen', { c: 'knopf klein', id: l[0], n: l[1], tour: l[2], label: `${l[1]} entfernen` })}</li>`).join('') || '<li class="leer">Noch niemand ausgewählt.</li>'}</ul>
-        ${knopf('tab', `${zeichen('plus')}Aus der Rangliste wählen`, { c: 'knopf', id: 'rang', kk: 'wahl' })}</section>
+        ${knopf('tab', `${zeichen('lupe')}Spieler suchen`, { c: 'knopf', id: 'rang', kk: 'wahl' })}</section>
       <section><h2>Was kannst du empfangen?</h2><p>Danach zeigt die App bei jedem Spiel, ob du es sehen kannst.</p>
         <ul class="felder">${Object.entries(D.SENDER).map(([k, s]) => paar(['dienst', k], s.name, s.frei ? 'kostenlos' : 'mit Abo oder Pass', A.z.dienste.includes(k))).join('')}</ul></section>
       <section><h2>Nichts verraten</h2><ul class="felder">${paar(['verdecken', ''], 'Ergebnisse verdecken', `Bei Lieblingen und ${ent.worte.merk} Spielen stehen Spielstand und Ergebnis erst da, wenn du sie antippst. Das gilt bis 36 Stunden nach Spielbeginn.`, A.z.verdecken)}${A.z.verdecken ? paar(['alle-verdecken', ''], 'Auch alle anderen Spiele', 'Dann ist jedes Ergebnis erst einmal verdeckt.', A.z.alleVerdecken) : ''}</ul></section>
@@ -289,20 +295,28 @@
   const woerter = s => `<h1>Tennis-Wörter</h1><div class="woerter">${D.WOERTER.map(([w, t]) => `<details${s.wort === w ? ' open' : ''}><summary>${w}</summary><p>${t}</p></details>`).join('')}</div>`;
 
   const empf = m => { const e = K.empfang(m.tu.tv, A.z.dienste); return K.teile(m.t).tag < '2027' ? { ...e, offen: '' } : e; };
-  // Ein Knopf, ein Weg: „Erinnern“ merkt das Spiel und erstellt den Kalendereintrag mit Wecker.
-  function erinnern(m, w, haupt, neben, an_, kurz) {
-    const an = m.id in A.z.gemerkt, kal = m.id in A.z.kal, wecker = c => knopf('kalender', `${zeichen('glocke')}Erinnern`, { c, id: m.id });
-    if (!an) return m.offen ? knopf('merken', `${zeichen(w[0])}${w[1]}`, { c: haupt, id: m.id, an, kk: 'gross' }) : wecker(haupt);
-    return knopf('merken', `${zeichen('haken')}${w[2]}`, { c: an_, id: m.id, an, kk: 'gross' }) + (m.offen ? '' : kal ? knopf('kalender', `${zeichen('kalender')}${kurz ? 'Kalender öffnen' : 'Nochmal in den Kalender'}`, { c: neben, id: m.id }) : wecker(neben));
+  // „Erinnern“ öffnet den Kalendereintrag mit Wecker. Fertig ist es erst, wenn sie das Bestätigen selbst gemeldet hat.
+  function erinnern(m, haupt, neben, text) {
+    if (m.offen) return m.id in A.z.gemerkt ? knopf('merken', `${zeichen('haken')}Gemerkt`, { c: neben + ' an', id: m.id, an: true, kk: 'gross' }) : knopf('merken', `${zeichen('plus')}Merken`, { c: haupt, id: m.id, an: false, kk: 'gross' });
+    if (m.id in A.z.fest) return knopf('merken', 'Erinnerung entfernen', { c: neben, id: m.id, kk: 'gross' });
+    if (m.id in A.z.kal) return knopf('kalender', `${zeichen('kalender')}Kalender öffnen`, { c: haupt, id: m.id }) + knopf('eingetragen', `${zeichen('haken')}Habe ich gemacht`, { c: neben, id: m.id }) + (text ? knopf('merken', 'Doch nicht erinnern', { c: 'text', id: m.id, kk: 'gross' }) : '');
+    return knopf('kalender', `${zeichen('glocke')}Erinnern`, { c: haupt, id: m.id }) + (m.id in A.z.gemerkt ? knopf('merken', `${zeichen('haken')}Gemerkt`, { c: neben + ' an', id: m.id, an: true, kk: 'gross' }) : '');
   }
   // Dieselbe Aktion in jeder Spielzeile.
-  const glocke = (m, c, c2 = c) => m.id in A.z.gemerkt ? knopf('merken', `${zeichen('haken')}<span>Gemerkt</span>`, { c: c2, id: m.id, an: true, kk: 'l' }) : m.offen ? knopf('merken', `${zeichen('plus')}<span>Merken</span>`, { c, id: m.id, an: false, kk: 'l' }) : knopf('kalender', `${zeichen('glocke')}<span>Erinnern</span>`, { c, id: m.id, kk: 'l' });
-  const wecker = m => m.id in A.z.kal ? ['Im Kalender bestätigen, dann klingelt es um', `${K.uhr(m.t - 15 * 60e3)} Uhr`] : null;
-  // Sender als Zeilen: Name, dann wie sicher und was es kostet.
+  const glocke = (m, c, c2 = c) => m.id in A.z.gemerkt ? m.id in A.z.kal && !(m.id in A.z.fest) && !m.offen ? knopf('spiel', `${zeichen('glocke')}<span>Noch 1 Schritt</span>`, { c, id: m.id, kk: 'schritt' }) : knopf('merken', `${zeichen('haken')}<span>${m.id in A.z.fest ? 'Erinnert' : 'Gemerkt'}</span>`, { c: c2, id: m.id, an: true, kk: 'l' }) : m.offen ? knopf('merken', `${zeichen('plus')}<span>Merken</span>`, { c, id: m.id, an: false, kk: 'l' }) : knopf('kalender', `${zeichen('glocke')}<span>Erinnern</span>`, { c, id: m.id, kk: 'l' });
+  const wecker = m => m.st !== 'vor' || m.offen ? null : m.id in A.z.fest ? ['Dein Kalender erinnert dich um', `${K.uhr(m.t - 15 * 60e3)} Uhr`] : m.id in A.z.kal ? ['Noch ein Schritt', `Im Kalender auf „Hinzufügen“ tippen, dann klingelt es um ${K.uhr(m.t - 15 * 60e3)}\u00a0Uhr`] : null;
+  // Sender in Listen: erst ihre eigenen, dann der sichere.
+  function kanal(m) {
+    const tv = D.TV[m.tu.tv] || D.TV.tour, d = A.z.dienste, kurz = l => l.map(k => D.SENDER[k].kurz || D.SENDER[k].name).join(' oder '), alle = tv.alle.filter(k => d.includes(k)), teil = tv.auswahl.filter(k => d.includes(k));
+    const abo = l => l.every(k => D.SENDER[k].frei) ? '' : ' (Abo)';
+    const z = alle.length ? [['ja', `${zeichen('haken')}<span>${esc(kurz(alle))}</span>`]] : [...(teil.length ? [['', `<span>Vielleicht: ${esc(kurz(teil))}</span>`]] : tv.alle.length ? [] : [['', `<span>Einzelne Spiele: ${esc(kurz(tv.auswahl))}${abo(tv.auswahl)}</span>`]]), ...(tv.alle.length ? [['', `<span>Sicher: ${esc(kurz(tv.alle))}${abo(tv.alle)}</span>`]] : [])];
+    return `<span class="kanal">${z.map(x => `<span class="${x[0]}">${x[1]}</span>`).join('')}</span>`;
+  }
+  // Sender als Zeilen: erst was sie empfangen kann, dann was sicher zeigt.
   function sender(m) {
     const tv = D.TV[m.tu.tv] || D.TV.tour, d = A.z.dienste, name = l => l.map(k => D.SENDER[k].name).join(' oder '), frei = l => l.every(k => D.SENDER[k].frei) ? 'kostenlos' : 'mit Abo';
     const alle = tv.alle.filter(k => d.includes(k)), teil = tv.auswahl.filter(k => d.includes(k));
-    const z = alle.length ? [[name(alle), 'Kannst du sehen', 'ja']] : [...(tv.alle.length ? [[name(tv.alle), `Zeigt es sicher, ${frei(tv.alle)}`, 'nein']] : []), ...(teil.length ? [[name(teil), `Zeigt es vielleicht, ${frei(teil)}`, 'vielleicht']] : tv.alle.length ? [] : [[name(tv.auswahl), `Zeigt einzelne Spiele, ${frei(tv.auswahl)}`, 'nein']])];
+    const z = alle.length ? [[name(alle), 'Kannst du sehen', 'ja']] : [...(teil.length ? [[name(teil), `Zeigt es vielleicht, ${frei(teil)}`, 'vielleicht']] : tv.alle.length ? [] : [[name(tv.auswahl), `Zeigt einzelne Spiele, ${frei(tv.auswahl)}`, 'nein']]), ...(tv.alle.length ? [[name(tv.alle), `Zeigt es sicher, ${frei(tv.alle)}`, 'nein']] : [])];
     return `<span class="sender-zeilen">${z.map(x => `<span class="${x[2]}"><b>${esc(x[0])}</b> <span>${x[1]}</span></span>`).join('')}</span>`;
   }
   const kopfStand = () => ({ laedt: 'wird geladen', frisch: `Stand ${K.uhr(A.stand)} Uhr`, halb: `Stand ${K.uhr(A.stand)} Uhr` }[A.lage] || 'keine Verbindung');
@@ -334,7 +348,7 @@
   const flagge = land => `<i class="flagge${FL[land] ? ' f-' + FL[land][0] : ''}" aria-hidden="true"></i>`;
   // „Zverev spielt heute Nacht um 3:45 Uhr.“ → davor, große Zahl, danach. Ohne Zahl bleibt der Satz ganz.
   const zerlege = t => { const x = t.match(/^(.*?) ?(\d+:\d+) ?(.*)$/); return x ? { vor: x[1], zahl: x[2], nach: x[3] } : null; };
-  Object.assign(A, { punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
+  Object.assign(A, { kanal, punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
     kannSprechen: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
     hinweisMoment: () => !moment ? '' : `<p class="nachgestellt">${moment === 'jetzt' ? `Vorschau mit Stand vom ${K.langDatum(K.teile(A.now()).tag)}, ${K.uhr(A.now())} Uhr` : `Vorführung mit echten Spielen: ${K.langDatum(K.teile(A.now()).tag)} 2026, ${K.uhr(A.now())} Uhr.`}</p>`,
     start(entwurf) {

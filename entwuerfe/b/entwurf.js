@@ -6,8 +6,7 @@
   const gross1 = t => t.replace(/^./, c => c.toUpperCase());
   const flagge = p => p.offen ? '<i class="flagge offen" aria-hidden="true">?</i>' : A.flagge(p.land);
   const markiert = m => m.id in A.z.gemerkt;
-  const kanal = m => { const e = empf(m); return `<span class="kanal ${e.kann}">${e.kann === 'ja' ? zeichen('haken') : ''}<span>${e.kann === 'nein' ? 'nur ' : e.kann === 'vielleicht' ? 'vielleicht ' : ''}${esc(e.sender)}</span></span>`; };
-  const erinnern = (m, kurz) => A.erinnern(m, ['plus', 'Merken', 'Gemerkt'], 'knopf haupt', 'knopf', 'knopf an', kurz);
+  const erinnern = (m, voll) => A.erinnern(m, 'knopf haupt', 'knopf', voll);
   const paare = m => { const now = A.now(); return { zu: K.zu(A.z, m, now), p: K.paarung(A.z, m, now, A.spiele) }; };
 
   // Ergebnistafel: zwei Zeilen, ein Satz je Spalte.
@@ -21,7 +20,7 @@
     const seite = i => `<span class="n${sg === i ? ' sieg' : ''}">${flagge(p[i])}<span>${esc(K.knapp(p[i]))}</span><span class="s">${sz.map(x => `<i class="${K.gewonnen(x[i], x[1 - i]) ? 'gew' : ''}">${x[i][0]}</i>`).join('')}</span></span>`;
     const satz = aus ? (zu ? 'Ergebnis verdeckt.' : K.ergebnisSatz(m)) : m.st === 'live' ? (zu ? 'Spielstand verdeckt.' : K.standSatz(m, K.folge(A.z, p)[0])) : '';
     return `<li class="karte${markiert(m) ? ' an' : ''}">${knopf('spiel', `<span class="wann">${m.st === 'live' ? '<b class="live">Läuft</b>' : m.offen ? '<b>Zeit offen</b>' : `<b>${K.uhr(m.t)}</b> ${aus ? 'vorbei' : h < 6 ? 'nachts' : 'Uhr'}`}<span class="runde">${esc(m.runde)}</span></span>${K.folge(A.z, p).map(seite).join('')}${satz ? `<span class="unter">${esc(satz)}</span>` : ''}`, { c: 'oeffnen', id: m.id })}
-      ${aus && !zu ? '' : `<div class="fuss">${aus ? A.zeigen(m, 'knopf klein') : kanal(m) + (m.st === 'vor' || markiert(m) ? A.glocke(m, 'knopf klein', 'knopf klein an') : '')}</div>`}</li>`;
+      ${aus && !zu ? '' : `<div class="fuss">${aus ? A.zeigen(m, 'knopf klein') : A.kanal(m) + (m.st === 'vor' || markiert(m) ? A.glocke(m, 'knopf klein', 'knopf klein an') : '')}</div>`}</li>`;
   }
   const TEIL = (h, t) => h < 6 ? `In der Nacht zu ${K.wochentag(K.teile(t).tag)}` : h < 12 ? 'Am Vormittag' : h < 18 ? 'Am Nachmittag' : 'Am Abend';
   function liste(l) {
@@ -38,35 +37,36 @@
     if (!m) return `<section class="tipp">${h1}${a.tage ? `<p class="tage"><b>${a.tage}</b> ${a.tage === 1 ? 'Tag' : 'Tage'}<br>bis ${esc(a.s.name)}</p>` : ''}<p class="lead">${esc(a.zeile)}</p><div class="tasten">${a.art === 'stoerung' ? knopf('neu', `${zeichen('neu')}Neu laden`, { c: 'knopf haupt' }) : ''}${sprechen()}</div></section>`;
     const { zu } = paare(m), aus = m.st === 'aus', bald = m.st === 'vor' && !m.offen ? K.inZeit(m.t, now) : '', w = A.wecker(m);
     return `<section class="tipp">${h1}<p class="lead">${a.zeile ? `${esc(a.zeile)}<br>` : ''}${esc(m.runde)}, ${esc(m.tu.name)}${a.weiter ? `<br>${esc(K.knapp(m.p[a.i]))} ${a.weiter}.` : ''}</p>
-      <div class="tasten">${zu ? A.zeigen(m, 'knopf haupt', 'tipp') : m.st === 'vor' ? erinnern(m, true) : ''}${w ? `<p class="bald"><span>${w[0]}</span> ${w[1]}</p>` : bald ? `<p class="bald">${bald}</p>` : ''}</div>
-      ${m.st === 'vor' ? '' : tafel(m)}${a.satz ? `<p class="stark">${esc(a.satz)}</p>` : ''}
+      <div class="tasten">${w ? `<p class="bald ganzbreit"><span>${w[0]}</span> ${w[1]}</p>` : ''}${zu ? A.zeigen(m, 'knopf', 'tipp') + `<p class="bald"><span>${aus ? 'Ergebnis' : 'Spielstand'}</span> ist verdeckt</p>` : m.st === 'vor' ? erinnern(m) : ''}${!w && bald ? `<p class="bald">${bald}</p>` : ''}</div>
+      ${m.st === 'vor' ? '' : tafel(m) + A.wieder(m, 'knopf')}${a.satz ? `<p class="stark">${esc(a.satz)}</p>` : ''}
       ${aus ? '' : `<p class="tv ${empf(m).kann}">${zeichen('fernseher')}${A.sender(m)}</p>`}
-      <div class="tasten">${knopf('spiel', 'Mehr zum Spiel', { c: 'knopf', id: m.id, kk: 'tipp' })}${sprechen()}${A.wieder(m, 'knopf')}</div></section>`;
+      <div class="tasten">${knopf('spiel', 'Mehr zum Spiel', { c: 'knopf', id: m.id, kk: 'tipp' })}${sprechen()}</div></section>`;
   }
 
   function tagSpalte(n) {
-    const now = A.now(), tag = K.plusTage(K.tvTag(now), n), l = K.amTag(A.spiele, tag), w = K.wichtige(A.z, l, now, A.spiele), sicht = A.alle ? l : w.length ? w : l.slice(0, 8), vor = sicht.filter(m => m.st !== 'aus'), war = sicht.filter(m => m.st === 'aus');
-    return `<div class="spalte"><h2>${K.tagName(tag, now)}<span>${n >= -1 && n <= 1 ? K.wochentag(tag) + ', ' : ''}${K.langDatum(tag)}</span></h2>
+    const now = A.now(), tag = K.plusTage(K.tvTag(now), n), l = K.amTag(A.spiele, tag), w = K.wichtige(A.z, l, now, A.spiele), oben = n === 0 && !A.alle ? A.antwort().m : null, wahl = A.alle ? l : w.length ? w : l.slice(0, 8), rest = wahl.filter(m => m !== oben), sicht = rest.length ? rest : wahl, // Was oben steht, steht nicht noch einmal in der Liste.
+      vor = sicht.filter(m => m.st !== 'aus'), war = sicht.filter(m => m.st === 'aus');
+    return `<div class="spalte"><h2>${oben && rest.length ? 'Außerdem heute' : K.tagName(tag, now)}<span>${n >= -1 && n <= 1 ? K.wochentag(tag) + ', ' : ''}${K.langDatum(tag)}</span></h2>
       ${l.length ? (vor.length && n === 0 ? liste(vor) + (war.length ? `<details class="war"><summary>Schon gespielt, ${war.length} ${war.length === 1 ? 'Spiel' : 'Spiele'}</summary>${liste(war)}</details>` : '') : liste(sicht)) : `<p class="nichts">${esc(A.leerTag(tag, n, tvJahr))}</p>`}
-      ${l.length > sicht.length || (A.alle && w.length && w.length < l.length) ? knopf('alle', A.alle ? 'Nur die wichtigen zeigen' : `Alle ${l.length} Spiele zeigen`, { c: 'knopf breit', kk: n }) : ''}</div>`;
+      ${l.length > wahl.length || (A.alle && w.length && w.length < l.length) ? knopf('alle', A.alle ? 'Nur die wichtigen zeigen' : `Alle ${l.length} Spiele zeigen`, { c: 'knopf breit', kk: n }) : ''}</div>`;
   }
   function programm() {
     const now = A.now(), h = K.tvTag(now), leer = !A.spiele.length;
     const strip = breit.matches ? '' : `<div class="tagleiste" role="group" aria-label="Tag">${[-1, 0, 1, 2, 3].map(n => { const t = K.plusTage(h, n); return knopf('tag', `<span>${n === 0 ? 'Heute' : K.datum(t, { weekday: 'short' }).replace('.', '')}</span> <b>${+t.slice(8)}</b><i class="nur-ton">, ${K.langDatum(t)}</i>`, { c: 'tagknopf', id: n, an: A.tag === n }); }).join('')}</div>`;
-    const lieb = `<section class="lieb"><h2>Deine Lieblinge</h2>${A.z.lieblinge.length ? `<ul class="spieler">${A.z.lieblinge.map(l => person(l[0], l[1], l[2], null)).join('')}</ul>` : knopf('tab', `${zeichen('plus')}Aus der Rangliste wählen`, { id: 'rang', kk: 'p' })}</section>`;
-    return `${tipp()}<div class="programm">${strip}<div class="spalten">${breit.matches ? [-1, 0, 1].map(tagSpalte).join('') : tagSpalte(A.tag)}</div>
+    const lieb = `<section class="lieb"><h2>Deine Lieblinge</h2>${A.z.lieblinge.length ? `<ul class="spieler">${A.z.lieblinge.map(l => person(l[0], l[1], l[2], null)).join('')}</ul>` : knopf('tab', `${zeichen('lupe')}Spieler suchen`, { id: 'rang', kk: 'p' })}</section>`;
+    return `${tipp()}<div class="programm">${lieb}${strip}<div class="spalten">${breit.matches ? [-1, 0, 1].map(tagSpalte).join('') : tagSpalte(A.tag)}</div>
       ${leer ? `<section class="vorschau"><h2>Vorschau</h2><ul class="jahrliste">${K.naechsteTurniere(K.teile(now).tag).slice(0, 4).map(turnier).join('')}</ul></section>` : ''}
-      ${lieb}${A.frage('knopf')}<div class="tasten">${A.lexikon('knopf')}${knopf('einstellungen', `${zeichen('zahnrad')}Schrift und Einstellungen`, { c: 'knopf', kk: 'unten' })}</div>
+      ${A.frage('knopf')}<div class="tasten">${A.lexikon('knopf')}${knopf('einstellungen', `${zeichen('zahnrad')}Schrift und Einstellungen`, { c: 'knopf', kk: 'unten' })}</div>
       <p class="stand">${esc(A.standText())}${knopf('neu', 'Neu laden', { c: 'text' })}</p></div>`;
   }
 
   const mitTag = l => { let t = ''; return `<ul class="karten">${l.map(m => { const x = A.tagZeile(m), k = x !== t ? `<li class="tagzeile">${x}</li>` : ''; t = x; return k + eintrag(m); }).join('')}</ul>`; };
   function angestrichen() {
     const now = A.now(), g = A.spiele.filter(m => markiert(m) && (m.st !== 'aus' || now - m.t < 48 * K.STD)), f = A.spiele.filter(m => !markiert(m) && m.st !== 'aus' && K.lieblingIn(A.z, m) >= 0 && !K.paarung(A.z, m, now, A.spiele).some(p => p.offen)), z = A.spiele.filter(m => !markiert(m) && m.st === 'aus' && K.lieblingIn(A.z, m) >= 0 && now - m.t < 72 * K.STD).reverse();
-    return `<h1>Meine Spiele</h1>${g.length ? `<h2 class="erst">Gemerkt</h2>${mitTag(g)}` : f.length || z.length ? '' : `<p class="lead">Noch kein Spiel gemerkt. Tippe bei einem Spiel auf „Erinnern“, dann steht es hier.</p>`}
-      ${f.length ? `<section><h2>Spiele deiner Lieblinge</h2>${mitTag(f)}</section>` : ''}
+    return `<h1>Lieblinge</h1>${g.length ? `<h2 class="erst">Gemerkte Spiele</h2>${mitTag(g)}` : f.length || z.length ? '' : `<p class="lead">Noch kein Spiel gemerkt. Tippe bei einem Spiel auf „Erinnern“, dann steht es hier.</p>`}
+      ${f.length ? `<section><h2>Nächste Spiele</h2>${mitTag(f)}</section>` : ''}
       ${z.length ? `<section><h2>Zuletzt gespielt</h2>${mitTag(z)}</section>` : ''}
-      <section><h2>Deine Lieblinge</h2><ul class="spieler">${A.z.lieblinge.map(l => person(l[0], l[1], l[2], null)).join('')}</ul>${knopf('tab', `${zeichen('plus')}Aus der Rangliste wählen`, { c: 'knopf', id: 'rang', kk: 'w' })}</section>`;
+      <section><h2>Alle Lieblinge</h2><ul class="spieler">${A.z.lieblinge.map(l => person(l[0], l[1], l[2], null)).join('')}</ul>${knopf('tab', `${zeichen('lupe')}Spieler suchen`, { c: 'knopf', id: 'rang', kk: 'w' })}</section>`;
   }
   function person(id, n, tour, land) {
     const p = A.platz(id);
@@ -106,7 +106,7 @@
     return `<div class="tipp"><h1 class="duo"><span>${flagge(p[f[0]])}${esc(K.knapp(p[f[0]]))}</span> <small>gegen</small> <span>${flagge(p[f[1]])}${esc(K.knapp(p[f[1]]))}</span></h1><p class="lead">${esc(m.runde)}, ${esc(m.tu.name)}</p>
       <p class="wannzeile"><b>${esc(wann)}${m.st === 'live' ? `, ${A.kopfStand()}` : ''}</b>${m.offen ? '<br>Die Uhrzeit steht noch nicht fest.' : m.st === 'vor' && bald ? `<br>Beginn ${bald}` : ''}</p>
       ${m.st === 'live' && !zu ? `<p class="stark">${esc(K.standSatz(m, f[0]))}</p>` : ''}${tafel(m)}${!zu && m.st === 'aus' ? `<p class="stark">${esc(K.ergebnisSatz(m))}</p>` : ''}
-      <div class="tasten">${zu ? A.zeigen(m, 'knopf haupt', 'tipp') : m.st === 'vor' ? erinnern(m) : ''}${A.wieder(m, 'knopf')}</div>${A.wecker(m) ? `<p>${A.wecker(m).join(' um ')}.</p>` : ''}</div>
+      <div class="tasten">${A.wecker(m) ? `<p class="bald ganzbreit"><span>${A.wecker(m)[0]}</span> ${A.wecker(m)[1]}</p>` : ''}${zu ? A.zeigen(m, 'knopf', 'tipp') + `<p class="bald"><span>${m.st === 'aus' ? 'Ergebnis' : 'Spielstand'}</span> ist verdeckt</p>` : m.st === 'vor' ? erinnern(m, true) : ''}${A.wieder(m, 'knopf')}</div></div>
       ${m.st === 'aus' ? '' : `<section><h2>Im Fernsehen</h2><p class="tv ${e.kann}">${zeichen('fernseher')}${A.sender(m)}</p>${e.offen ? `<p class="klein">${e.offen}</p>` : ''}${knopf('einstellungen', 'Ändern, was du empfangen kannst', { c: 'text', kk: 'tv' })}</section>`}
       <section><h2>Wer spielt</h2><ul class="spieler">${K.folge(A.z, p).map(i => p[i]).filter(x => !x.offen).map(x => person(x.id, x.n, m.tour, `${x.land}${x.setz ? `, gesetzt an ${x.setz}` : ''}`)).join('')}</ul></section>
       <section><h2>Kurz erklärt</h2><div class="woerter">${A.hilfen(m).map(([w, t]) => `<details><summary>${w}</summary><p>${t}</p></details>`).join('')}</div></section>`;
@@ -120,10 +120,10 @@
       ${aus.length ? `<section><h2>Zuletzt</h2>${mitTag(aus.slice(0, 5))}</section>` : ''}`;
   }
 
-  const TABS = [['programm', 'Programm', 'liste'], ['meine', 'Meine', 'herz'], ['rang', 'Rangliste', 'pokal'], ['jahr', 'Turniere', 'kalender']];
+  const TABS = [['programm', 'Programm', 'liste'], ['meine', 'Lieblinge', 'herz'], ['rang', 'Rangliste', 'pokal'], ['jahr', 'Turniere', 'kalender']];
   breit.addEventListener('change', () => A.zeichne());
   A.start({
-    worte: { da: 'Gemerkt. Du findest das Spiel unter „Meine“.', weg: 'Nicht mehr gemerkt.', merk: 'gemerkten' },
+    worte: { da: 'Gemerkt. Du findest das Spiel unter „Lieblinge“.', weg: 'Nicht mehr gemerkt.', merk: 'gemerkten' },
     tabs: { programm: { sicht: programm }, meine: { sicht: angestrichen }, rang: { sicht: rang }, jahr: { sicht: jahr } },
     seiten: { spiel: spielSeite, spieler: spielerSeite, einstellungen: A.einstellungen, woerter: A.woerter },
     // Der Ball liegt außerhalb des Inhalts. So geht die Naht nur einmal an.
@@ -132,7 +132,7 @@
       f.dataset.jetzt = belag; const n = document.createElement('div'); n.dataset.b = belag; f.append(n);
       setTimeout(() => { while (f.children.length > 1) f.firstChild.remove(); }, 1200);
     },
-    rahmen: inhalt => `<header class="kopf">${A.seite ? knopf('zurueck', `${zeichen('zurueck')}Zurück`, { c: 'knopf zurueck' }) : `<p class="marke">Aufschlag<span>${A.kopfStand()}</span></p>`}${A.seite && A.seite.art === 'einstellungen' ? '' : knopf('einstellungen', zeichen('zahnrad'), { c: 'rund', label: 'Einstellungen' })}</header>
+    rahmen: inhalt => `<header class="kopf">${A.seite ? knopf('zurueck', `${zeichen('zurueck')}Zurück`, { c: 'knopf zurueck' }) : `<p class="marke">Aufschlag<span>${A.kopfStand()}</span></p>`}${A.seite && A.seite.art === 'einstellungen' ? '' : knopf('einstellungen', `${zeichen('zahnrad')}<span class="wort">Einstellungen</span>`, { c: 'rund', label: 'Einstellungen' })}</header>
       <main data-inhalt class="s-${A.seite ? A.seite.art : A.tab}">${A.hinweisMoment()}${inhalt}</main>
       <nav aria-label="Bereiche">${TABS.map(([id, n, z]) => knopf('tab', `${zeichen(z)}<span>${n}</span>`, { c: `tab${!A.seite && A.tab === id ? ' da' : ''}`, id })).join('')}</nav>`,
   });

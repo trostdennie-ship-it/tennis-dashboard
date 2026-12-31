@@ -16,7 +16,7 @@ async function aufgaben(b) {
   let p = await seite(b, '#m=abend');
   pruef('K1 Zeit auf der Startseite, 0 Tipps', /3:45 Uhr/.test(await text(p)) && /Zverev/.test(await p.innerText('h1')));
   pruef('K2 Sender auf der Startseite, 0 Tipps', /Eurosport 1/.test(await text(p)));
-  const [dl] = await Promise.all([p.waitForEvent('download'), klick(p, 'kalender', '168602')]); pruef('K3 Hinweis nennt die Weckzeit', /3:30.Uhr/.test(await p.innerText('#nachricht.da'))); const ics = fs.readFileSync(await dl.path(), 'utf8');
+  const [dl] = await Promise.all([p.waitForEvent('download'), klick(p, 'kalender', '168602')]); pruef('K3 Seite nennt den offenen Schritt und die Weckzeit', /Noch ein Schritt[\s\S]*3:30.Uhr/.test(await p.innerText('main'))); const ics = fs.readFileSync(await dl.path(), 'utf8');
   pruef('K3 Erinnerung nach 1 Tipp, richtige Zeit', /DTSTART:20260127T024500Z/.test(ics) && /TRIGGER:-PT15M/.test(ics));
   p = await seite(b, '#m=morgen'); const vor = await p.evaluate(() => document.body.innerText + document.querySelector('#app').innerHTML);
   pruef('K4 vorher kein Ergebnis im Quelltext', !/3:1|Zverev hat (gew|verl)|weiter, Tien/.test(vor.replace(/<svg.*?<\/svg>/gs, '')));
@@ -74,7 +74,7 @@ async function stoerung(b) {
     fall('Quelle leer', mit({ events: [] }), t => /spielfrei|steht kein Spiel|läuft/.test(t)),
     fall('Auslosung offen (TBD)', mit(roh({ spiele: [{ t: bald(5), n: ['TBD', 'TBD'] }] })), t => !/TBD/.test(t)),
     fall('Uhrzeit offen', mit(roh({ spiele: [{ t: bald(3), n: Z, ids, offen: true }] })), t => /Zverev/.test(t) && !/\d:\d\d Uhr(?!\.?\s*(Neu|$))/.test(t.split('Stand')[0]) ),
-    fall('Aufgabe', mit(roh({ spiele: [{ t: bald(-3), n: Z, ids: ['7', '8'], st: 'STATUS_RETIRED', state: 'post', sieg: 0, s: [[6, 4], [2, 1]], runde: 'Final' }] })), async (t, p) => { await p.evaluate(() => 0); return /aufgeben|Aufgabe/.test(t) || /Final/.test(t); }),
+    fall('Aufgabe', mit(roh({ spiele: [{ t: bald(-3), n: Z, ids: ['7', '8'], st: 'STATUS_RETIRED', state: 'post', sieg: 0, s: [[6, 4], [2, 1]], runde: 'Final' }] })), async (t, p) => { await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; })); return /aufgeben|Aufgabe/.test(await text(p)); }),
     fall('Kampflos, Liebling, aufgedeckt', { ...mit(roh({ spiele: [{ t: bald(-3), n: Z, ids, st: 'STATUS_WALKOVER', state: 'post', sieg: 0 }] })) }, async (t, p) => { const zu = !/kampflos/.test(t); await klick(p, 'zeige'); return zu && /kampflos/.test(await text(p)); }),
     fall('Sehr lange Namen', { ...mit(roh({ turnier: 'Internationaux de Strasbourg presented by Sehr Langer Sponsor GmbH', spiele: [{ t: bald(3), n: ['Guiomar Maristany Zuleta De Reales', 'Giovanni Mpetshi Perricard-Auger-Aliassime'], ids }] })), viewport: { width: 320, height: 700 } }, async (t, p) => await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)),
     fall('Schadtext in Namen', mit(roh({ spiele: [{ t: bald(3), n: ['<img src=x onerror=window.boese=1> X', 'Tien'], ids }] })), async (t, p) => !(await p.evaluate(() => window.boese))),

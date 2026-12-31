@@ -172,7 +172,7 @@
   }
 
   /* ---------- Zustand ---------- */
-  const STANDARD = { lieblinge: [['2375', 'Alexander Zverev', 'atp'], ['5260', 'Eva Lys', 'wta']], dienste: ['euro', 'joyn', 'df1', 'tch'], verdecken: true, alleVerdecken: false, schrift: 0, gemerkt: {}, kal: {}, gezeigt: [] };
+  const STANDARD = { lieblinge: [['2375', 'Alexander Zverev', 'atp'], ['5260', 'Eva Lys', 'wta']], dienste: ['euro', 'joyn', 'df1', 'tch'], verdecken: true, alleVerdecken: false, schrift: 0, gemerkt: {}, kal: {}, fest: {}, gezeigt: [] };
   const istLiebling = (z, id) => z.lieblinge.some(l => l[0] === id);
   const lieblingIn = (z, m) => { const i = z.lieblinge.map(l => m.p.findIndex(p => p.id === l[0])).filter(x => x >= 0); return i.length ? i[0] : -1; };
   // Verdeckt: Spiel eines Lieblings oder ein gemerktes Spiel, jünger als 36 Stunden, noch nicht aufgedeckt.
@@ -234,7 +234,7 @@
     const n = tageZwischen(teile(now).tag, s.von);
     if (n <= 0 && !s.feed) return { art: 'pause', s, titel: `${s.name} läuft.`, zeile: `Bis ${langDatum(s.bis)} in ${s.ort}. Einzelne Spiele liefert unsere Quelle für dieses Turnier nicht.` };
     if (n <= 0) return { art: 'pause', s, titel: 'Gerade steht kein Spiel fest.', zeile: `${s.name} läuft bis ${langDatum(s.bis)}. Sobald die nächsten Spiele angesetzt sind, stehen sie hier.` };
-    return { art: 'pause', s, tage: n, titel: 'Heute ist spielfrei.', zeile: `${n === 1 ? 'Morgen' : `Am ${wochentag(s.von)}, ${langDatum(s.von)},`} geht es weiter: ${s.name}${s.ort !== s.name ? ` in ${s.ort}` : ''}.` };
+    return { art: 'pause', s, tage: n, titel: amTag(spiele, tvTag(now)).length ? 'Für heute ist Schluss.' : 'Heute ist spielfrei.', zeile: `${n === 1 ? 'Morgen' : `Am ${wochentag(s.von)}, ${langDatum(s.von)},`} geht es weiter: ${s.name}${s.ort !== s.name ? ` in ${s.ort}` : ''}.` };
   }
   const belagJetzt = (z, now, spiele) => {
     const a = antwort(z, now, spiele);
