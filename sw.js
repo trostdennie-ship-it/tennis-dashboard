@@ -1,5 +1,5 @@
 /* Aufschlag funktioniert auch ohne Netz. Version und Dateiliste schreibt werkzeug/fassung.mjs, nicht von Hand ändern. */
-const FASSUNG = 'aufschlag-2027-0abcb000d9';
+const FASSUNG = 'aufschlag-2027-9e0f404a83';
 const DATEIEN = [
   './app/ansicht.js',
   './app/app.js',
@@ -26,7 +26,7 @@ const DATEIEN = [
   './icons/favicon-32.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './index.html',
+  './',
   './manifest.webmanifest',
 ];
 
@@ -41,5 +41,5 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   const start = e.request.mode === 'navigate' && ['', 'index.html'].includes(e.request.url.replace(self.registration.scope, '').replace(/[?#].*/, ''));
   if (start) e.waitUntil(raeume()); // Die alte App kann beim Wechsel noch etwas nachgelegt haben.
-  e.respondWith(caches.open(FASSUNG).then(c => c.match(start ? './index.html' : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
+  e.respondWith(caches.open(FASSUNG).then(c => c.match(start ? './' : e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
 });

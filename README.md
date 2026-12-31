@@ -23,7 +23,9 @@ Reines HTML, CSS und JavaScript, kein Bauschritt, keine fremden Bibliotheken.
 ## Veröffentlichen
 1. Ändern, dann `node werkzeug/fassung.mjs`. Das trägt Dateiliste und neue Fassung in `sw.js` ein, sonst sehen installierte Apps die Änderung nicht.
 2. Prüfen (siehe unten).
-3. Auf `main` bringen. GitHub Pages veröffentlicht von dort.
+3. Auf `main` bringen. GitHub Pages veröffentlicht von dort, Cloudflare Pages ebenso, sobald es verbunden ist (kein Bauschritt, Ausgabeordner leer lassen).
+
+**Umzug auf eine neue Adresse:** `ADRESSE` in `app/daten.js` eintragen, erst wenn die neue Adresse antwortet. Danach schickt die alte GitHub-Adresse alle weiter und gibt Lieblinge, Sender und Schriftgröße im Link mit. Installierte Apps zeigen einen Hinweis.
 
 ## Vorführen
 `index.html#m=abend` zeigt einen echten Spieltag der Australian Open 2026. Weitere: `jetzt`, `morgen`, `finale`. Gespeichert wird dabei nichts.

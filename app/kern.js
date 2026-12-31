@@ -183,6 +183,14 @@
     }
     return { schrift: alt.fontScale >= 1.16 ? 2 : alt.fontScale >= 1.08 ? 1 : 0, lieblinge: wahl.includes('lys') ? l : l.filter(x => x[1] !== 'Eva Lys') };
   }
+  // Umzug auf eine andere Adresse: Die Einstellungen reisen im Link mit, denn jede Adresse hat ihren eigenen Speicher.
+  const packe = z => encodeURIComponent(JSON.stringify({ l: z.lieblinge, d: z.dienste, s: z.schrift, v: z.verdecken, a: z.alleVerdecken, g: !!z.gefragt }));
+  function packeAus(text) {
+    try {
+      const x = JSON.parse(text), l = x.l.filter(y => Array.isArray(y) && /^\d+$/.test(y[0]) && typeof y[1] === 'string' && /^(atp|wta)$/.test(y[2])).slice(0, 40).map(y => [String(y[0]), y[1].slice(0, 60), y[2]]);
+      return { lieblinge: l, dienste: x.d.filter(k => Object.hasOwn(D.SENDER, k)), schrift: [0, 1, 2].includes(x.s) ? x.s : 0, verdecken: x.v !== false, alleVerdecken: x.a === true, gefragt: x.g === true };
+    } catch { return null; }
+  }
   const istLiebling = (z, id) => z.lieblinge.some(l => l[0] === id);
   const lieblingIn = (z, m) => { const i = z.lieblinge.map(l => m.p.findIndex(p => p.id === l[0])).filter(x => x >= 0); return i.length ? i[0] : -1; };
   // Verdeckt: Spiel eines Lieblings oder ein gemerktes Spiel, jünger als 36 Stunden, noch nicht aufgedeckt.
@@ -274,5 +282,5 @@
   }
 
   root.Kern = { STD, TAG, teile, tvTag, plusTage, tageZwischen, uhr, wochentag, langDatum, datum, tagName, wann, inZeit, land, kurz, knapp, turnierVon, lies, liesRang, merkeNamen, ladeSpiele, ladeRang,
-    empfang, saetze, satzstand, gewonnen, sieger, satzText, ergebnisSatz, standSatz, folge, nochVerdeckt, STANDARD, ausAlterApp, istLiebling, lieblingIn, verdeckt, zu, paarung, wert, amTag, wichtige, naechstes, naechsteTurniere, antwort, belagJetzt, vorleseText, ics };
+    empfang, saetze, satzstand, gewonnen, sieger, satzText, ergebnisSatz, standSatz, folge, nochVerdeckt, STANDARD, ausAlterApp, packe, packeAus, istLiebling, lieblingIn, verdeckt, zu, paarung, wert, amTag, wichtige, naechstes, naechsteTurniere, antwort, belagJetzt, vorleseText, ics };
 })(typeof window !== 'undefined' ? window : globalThis);

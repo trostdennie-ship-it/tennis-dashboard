@@ -20,12 +20,20 @@
   };
   if (wahl.get('s')) A.z.schrift = +wahl.get('s');
   K.merkeNamen(A.rang);
+  const alteAdresse = !moment && D.ADRESSE && /\.github\.io$/.test(location.hostname), neuerOrt = () => `${D.ADRESSE}#umzug=${K.packe(A.z)}`;
   const sichern = () => { if (!moment) lager.schreib(KEY, A.z); };
   // Erster Start nach der alten App: Schriftgröße und selbst gewählte Spieler mitnehmen.
+  const mit = K.packeAus(wahl.get('umzug')), einzeln = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!moment && !lager.lies(KEY)) {
     const a = lager.lies('aufschlag.settings');
-    if (a && typeof a === 'object') { Object.assign(A.z, K.ausAlterApp(a, M.rang)); sichern(); }
+    if (mit) { Object.assign(A.z, mit); sichern(); }
+    else if (a && typeof a === 'object') { Object.assign(A.z, K.ausAlterApp(a, M.rang)); sichern(); }
   }
+
+  // Das iPhone gibt der App auf dem Home-Bildschirm einen eigenen, leeren Speicher. Ohne Manifest merkt es sich den Link samt Einstellungen.
+  if (mit && 'standalone' in navigator && !einzeln) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); }
+  // Alte Adresse im Browser: gleich weiter, aber nur wenn die neue antwortet. In der installierten App steht ein Hinweis auf der Startseite.
+  if (alteAdresse && !einzeln) fetch(D.ADRESSE, { mode: 'no-cors', cache: 'no-store' }).then(() => location.replace(neuerOrt()), () => { /* bleibt hier */ });
 
   /* ---------- Laden ---------- */
   let uhr = 0, holt = false;
@@ -338,6 +346,7 @@
   }
   // Einmalige Frage, bis sie beantwortet ist.
   const frage = c => A.z.gefragt ? '' : `<section class="frage"><h2>Was kannst du empfangen?</h2><p>${A.z.dienste.length ? `Eingestellt: ${A.z.dienste.map(k => D.SENDER[k].name).join(', ')}.` : 'Noch nichts eingestellt.'}</p><div class="tasten">${knopf('passt', 'Das passt', { c })}${knopf('einstellungen', 'Ändern', { c, kk: 'frage' })}</div></section>`;
+  const umzug = c => alteAdresse && einzeln ? `<section class="frage"><h2>Die App ist umgezogen</h2><p>Öffne die neue Adresse und füge sie dort zum Home-Bildschirm hinzu. Deine Lieblinge und die Schriftgröße kommen mit. Danach kannst du dieses Symbol löschen.</p><div class="tasten"><a class="${c}" href="${esc(neuerOrt())}" target="_blank" rel="noopener">Neue Adresse öffnen</a></div></section>` : '';
   const lexikon = c => knopf('woerter', `${zeichen('buch')}Tennis-Wörter erklärt`, { c, id: '', kk: 'heim' });
   const punkte = n => n ? `, <span class="ganz">${n.toLocaleString('de-DE')} Punkte</span>` : '';
   const niemand = () => `<p class="lead">Niemand mit „${esc(A.suche)}“ gefunden. Die Liste reicht bis Platz 150, dazu kommen einige deutsche Namen.</p>`;
@@ -353,7 +362,7 @@
   const flagge = land => `<i class="flagge${FL[land] ? ' f-' + FL[land][0] : ''}" aria-hidden="true"></i>`;
   // „Zverev spielt heute Nacht um 3:45 Uhr.“ → davor, große Zahl, danach. Ohne Zahl bleibt der Satz ganz.
   const zerlege = t => { const x = t.match(/^(.*?) ?(\d+:\d+) ?(.*)$/); return x ? { vor: x[1], zahl: x[2], nach: x[3] } : null; };
-  Object.assign(A, { kanal, punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
+  Object.assign(A, { kanal, punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, umzug, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
     kannSprechen: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
     // Vorführung mit festem Zeitpunkt: steht statt der Uhrzeit im Kopf, damit nichts über dem Bild liegt.
     kopfZeit: () => !moment ? kopfStand() : (d => `${moment === 'jetzt' ? 'Vorschau' : 'Vorführung'} vom<br>${d.split('-').reverse().map(Number).join('.')}, ${K.uhr(A.now())}`)(K.teile(A.now()).tag),

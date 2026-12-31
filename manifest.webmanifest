@@ -4,7 +4,7 @@
   "short_name": "Aufschlag",
   "description": "Wann deine Lieblinge spielen und wo es läuft, in deutscher Zeit und ohne verratene Ergebnisse.",
   "lang": "de",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#000000",
