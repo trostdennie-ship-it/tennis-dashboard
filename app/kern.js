@@ -116,7 +116,7 @@
   async function hol(url, ms = 9000) {
     const ab = new AbortController(), uhrwerk = setTimeout(() => ab.abort(), ms);
     try {
-      const r = await fetch(url, { signal: ab.signal });
+      const r = await fetch(url, { signal: ab.signal, cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return await r.json();
     } finally { clearTimeout(uhrwerk); }

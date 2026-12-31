@@ -36,43 +36,59 @@
   if (alteAdresse && !einzeln) fetch(D.ADRESSE, { mode: 'no-cors', cache: 'no-store' }).then(() => location.replace(neuerOrt()), () => { /* bleibt hier */ });
 
   /* ---------- Laden ---------- */
-  let uhr = 0, holt = false;
+  let uhr = 0, seit = 0, lauf = 0, patzer = 0;
   async function laden(vonHand) {
     if (moment && vonHand) return sag('Das ist eine Vorführung. In der echten App wird jetzt neu geladen.');
     if (moment) { A.spiele = M[moment].spiele; A.stand = A.now(); A.lage = 'frisch'; return zeichne(); }
-    if (holt) return;
-    holt = true;
-    if (!A.spiele.length) {
+    if (seit && Date.now() - seit < 12e3) return; // Läuft schon. Ältere Abfragen hat das iPhone im Hintergrund eingefroren, dann neu beginnen.
+    seit = Date.now(); const ich = ++lauf;
+    if (!A.stand) {
       const c = lager.lies(KEY + '.spiele');
-      if (c && Array.isArray(c.spiele) && Date.now() - c.stand < 3 * K.TAG) { A.spiele = c.spiele; A.stand = c.stand; A.lage = 'alt'; }
+      if (c && Array.isArray(c.spiele) && Date.now() - c.stand < 3 * K.TAG) { A.spiele = c.spiele; A.stand = c.stand; A.lage = 'holt'; }
     }
     if (vonHand) A.lage = 'laedt';
     zeichne();
     try {
       const r = await K.ladeSpiele(Date.now());
+      if (ich !== lauf) return;
+      patzer = 0;
       A.spiele = r.spiele; A.stand = r.stand; A.lage = r.halb ? 'halb' : 'frisch';
       lager.schreib(KEY + '.spiele', { stand: r.stand, spiele: r.spiele.filter(m => Math.abs(m.t - r.stand) < 5 * K.TAG) });
-    } catch { A.lage = A.stand ? 'alt' : 'leer'; }
-    const rc = lager.lies(KEY + '.rang');
-    if (rc && rc.rang && rc.rang.atp && rc.rang.wta) A.rang = rc.rang;
-    if (!rc || !(rc.geholt > 0) || Date.now() - rc.geholt > 12 * K.STD) {
-      try { A.rang = await K.ladeRang(); lager.schreib(KEY + '.rang', { geholt: Date.now(), rang: A.rang }); } catch { /* mitgelieferter Stand bleibt, Datum steht dabei */ }
+    } catch {
+      if (ich !== lauf) return;
+      patzer++;
+      // Beim Aufwachen ist das Netz oft noch nicht da: erst nach dem zweiten Fehlversuch „keine Verbindung“ melden.
+      if (A.lage !== 'holt' || patzer > 1 || !navigator.onLine) A.lage = A.stand ? 'alt' : 'leer';
     }
-    K.merkeNamen(A.rang);
-    holt = false;
+    seit = 0;
     zeichne();
     if (vonHand) sag(standText());
     planen();
+    const rc = lager.lies(KEY + '.rang');
+    if (rc && rc.rang && rc.rang.atp && rc.rang.wta) A.rang = rc.rang;
+    if (!rc || !(rc.geholt > 0) || Date.now() - rc.geholt > K.STD) {
+      try { A.rang = await K.ladeRang(); lager.schreib(KEY + '.rang', { geholt: Date.now(), rang: A.rang }); } catch { /* mitgelieferter Stand bleibt, Datum steht dabei */ }
+    }
+    K.merkeNamen(A.rang);
+    zeichne();
+  }
+  // App geöffnet, aus dem Hintergrund geholt oder wieder im Netz: sofort neue Daten.
+  function geoeffnet() {
+    if (moment || document.hidden) return;
+    patzer = 0;
+    if (Date.now() - A.stand < 5e3) return planen(); // mehrere Signale beim selben Öffnen
+    if (A.stand && Date.now() - A.stand > 60e3) A.lage = 'holt';
+    laden();
   }
   function planen() {
     clearTimeout(uhr);
     if (moment || document.hidden) return;
     const n = Date.now(), eng = A.spiele.some(m => m.st === 'live' || (m.st === 'vor' && Math.abs(m.t - n) < 15 * 60e3));
-    uhr = setTimeout(laden, eng ? 60e3 : 10 * 60e3);
+    uhr = setTimeout(laden, patzer ? [2e3, 5e3, 15e3][patzer - 1] || 60e3 : eng ? 60e3 : 10 * 60e3);
   }
   const standText = () => {
     const u = A.stand ? K.uhr(A.stand) : '';
-    return { laedt: 'Spielplan wird geladen …', frisch: `Stand ${u} Uhr`, halb: `Stand ${u} Uhr. Ein Teil der Spiele fehlt gerade.`,
+    return { laedt: 'Spielplan wird geladen …', holt: `Wird aktualisiert. Letzter Stand ${u} Uhr.`, frisch: `Stand ${u} Uhr`, halb: `Stand ${u} Uhr. Ein Teil der Spiele fehlt gerade.`,
       alt: `Keine Verbindung. Stand von ${K.tageZwischen(K.teile(A.stand || 0).tag, K.teile(A.now()).tag) ? K.langDatum(K.teile(A.stand).tag) + ', ' : ''}${u} Uhr.`, leer: 'Spielplan gerade nicht erreichbar.' }[A.lage];
   };
   function antwort() {
@@ -332,7 +348,7 @@
     const z = alle.length ? [[name(alle), 'Kannst du sehen', 'ja']] : [...(teil.length ? [[`Vielleicht auf ${name(teil)}`, frei(teil), 'vielleicht']] : tv.alle.length ? [] : [[`Einzelne Spiele auf ${name(tv.auswahl)}`, frei(tv.auswahl), 'nein']]), ...(tv.alle.length ? [[`Sicher auf ${name(tv.alle)}`, frei(tv.alle), 'nein']] : [])];
     return `<span class="sender-zeilen">${z.map(x => `<span class="${x[2]}"><b>${esc(x[0])}</b> <span>${x[1]}</span></span>`).join('')}</span>`;
   }
-  const kopfStand = () => ({ laedt: 'wird geladen', frisch: `Stand ${K.uhr(A.stand)} Uhr`, halb: `Stand ${K.uhr(A.stand)} Uhr` }[A.lage] || 'keine Verbindung');
+  const kopfStand = () => ({ laedt: 'wird geladen', holt: 'wird aktualisiert', frisch: `Stand ${K.uhr(A.stand)} Uhr`, halb: `Stand ${K.uhr(A.stand)} Uhr` }[A.lage] || 'keine Verbindung');
   // Aufgedecktes lässt sich wieder verdecken.
   const wieder = (m, c) => !K.zu(A.z, m, A.now()) && K.zu({ ...A.z, gezeigt: [] }, m, A.now()) ? knopf('verdecke', 'Wieder verdecken', { c, id: m.id }) : '';
   const was = id => { const n = K.naechstes(A.z, A.now(), A.spiele, id); return n ? (n.st === 'live' ? 'spielt gerade' : `spielt ${K.wann(n.t, A.now(), n.offen)}`) : A.lage === 'leer' ? 'Spielplan gerade nicht erreichbar' : A.lage === 'laedt' && !A.spiele.length ? 'wird geladen' : K.nochVerdeckt(A.z, A.now(), A.spiele, id) ? 'hat gespielt, Ergebnis verdeckt' : (l => l && weiter(l, id))(A.spiele.filter(m => m.st === 'aus' && m.p.some(p => p.id === id)).pop()) || 'zurzeit kein Spiel angesetzt'; };
@@ -372,7 +388,8 @@
       document.addEventListener('input', e => { if (e.target.id === 'suche') { A.suche = e.target.value; zeichne(); } });
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && A.seite) tun.zurueck(); });
       document.addEventListener('touchstart', () => {}, { passive: true }); // :active auf iOS
-      document.addEventListener('visibilitychange', () => { if (!document.hidden && !moment) laden(); else planen(); });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) planen(); else geoeffnet(); });
+      for (const x of ['pageshow', 'focus', 'online']) addEventListener(x, geoeffnet);
       addEventListener('hashchange', () => location.reload());
       if (!moment && 'serviceWorker' in navigator) {
         // Neue Fassung geladen: erst beim nächsten Öffnen wechseln, nie mitten im Lesen.
