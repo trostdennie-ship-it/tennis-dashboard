@@ -85,7 +85,7 @@
   ];
 
   // Neue Adresse der App, mit / am Ende. Sobald sie hier steht, schickt die alte GitHub-Adresse alle dorthin.
-  const ADRESSE = '';
+  const ADRESSE = 'https://aufschlag.pages.dev/';
 
   // Die Quelle liefert nur Platz 1 bis 150. Deutsche dahinter aus der offiziellen WTA-Liste vom 28.12.2026.
   const RANG_ZUSATZ = { stand: '2026-12-28', wta: [[176, 'Eva Lys', '5260'], [193, 'Laura Siegemund', '1881']] };
