@@ -52,7 +52,7 @@
     const gemerkt = A.spiele.filter(x => x.id in A.z.gemerkt && x !== m && x !== a.kommt && !kommt.includes(x) && (x.st !== 'aus' || now - x.t < 48 * K.STD));
     const offen = m && m.st === 'vor' && !m.offen ? K.inZeit(m.t, now) : '';
     const stand = m && m.st !== 'vor' && !zu, w = m && A.wecker(m);
-    const hero = `<div class="lockup">${A.hinweisMoment()}${satz(a.titel, m ? `${stand && a.zeile ? esc(a.zeile) + '. ' : ''}${esc(m.runde)}, ${esc(m.tu.name)}${a.weiter ? `<br>${esc(K.knapp(m.p[a.i]))} ${a.weiter}.` : ''}` : esc(a.zeile))}${a.tage ? `<p class="tage"><b>${a.tage}</b> <span>${a.tage === 1 ? 'Tag' : 'Tage'} bis ${esc(a.s.name)}</span></p>` : ''}</div>`;
+    const hero = `<div class="lockup">${satz(a.titel, m ? `${stand && a.zeile ? esc(a.zeile) + '. ' : ''}${esc(m.runde)}, ${esc(m.tu.name)}${a.weiter ? `<br>${esc(K.knapp(m.p[a.i]))} ${a.weiter}.` : ''}` : esc(a.zeile))}${a.tage ? `<p class="tage"><b>${a.tage}</b> <span>${a.tage === 1 ? 'Tag' : 'Tage'} bis ${esc(a.s.name)}</span></p>` : ''}</div>`;
     // Bei sehr großer Schrift und solange ein Schritt offen ist, steht der Knopf vor den Sendern, damit er ohne Scrollen zu sehen ist.
     const teile = m ? [m.st !== 'aus' ? sender(m) : '', zu ? fuss(m.st === 'live' ? 'Spielstand' : 'Ergebnis', 'ist verdeckt', A.zeigen(m, 'knopf glas')) : m.st === 'vor' ? fuss(...(w || [offen ? 'Beginn' : '', offen]), erinnern(m)) : ''] : [];
     if (A.z.schrift === 2 || w) teile.reverse();
@@ -114,9 +114,9 @@
     if (!m) return `<h1>Nicht mehr im Programm</h1><p class="lead">Dieses Spiel liegt zu weit zurück.</p>`;
     const zu = K.zu(A.z, m, now), p = K.paarung(A.z, m, now, A.spiele), e = empf(m), bald = K.inZeit(m.t, now);
     const f = K.folge(A.z, p), beginn = m.st === 'live' ? `Läuft gerade, ${A.kopfStand()}` : gross1(esc(K.wann(m.t, now, m.offen))) + (m.offen ? ', Uhrzeit noch offen' : '');
-    return `<div class="lockup"><h1 class="duo"><span>${flagge(p[f[0]])}${esc(K.knapp(p[f[0]]))}</span> <small>gegen</small> <span>${flagge(p[f[1]])}${esc(K.knapp(p[f[1]]))}</span></h1><p class="lead">${esc(m.runde)}, ${esc(m.tu.name)}</p></div>
+    return `<div class="lockup"><h1 class="duo"><span>${flagge(p[f[0]])}${esc(K.knapp(p[f[0]]))}</span> <small>gegen</small> <span>${flagge(p[f[1]])}${esc(K.knapp(p[f[1]]))}</span></h1>${m.st === 'vor' ? `<p class="wann">${beginn}</p>` : ''}<p class="lead">${esc(m.runde)}, ${esc(m.tu.name)}</p></div>
       ${tafel(m) || zu || m.st === 'live' ? `<section class="glas haupt-karte">${tafel(m)}${!zu && m.st === 'live' ? `<p class="stand-satz">${esc(K.standSatz(m, f[0]))}</p>` : !zu && m.st === 'aus' ? `<p class="stand-satz">${esc(K.ergebnisSatz(m))}</p>` : ''}${A.wieder(m, 'knopf glas')}${zu ? `<p class="stand-satz">${m.st === 'live' ? 'Der Spielstand' : 'Das Ergebnis'} ist verdeckt.</p>${fuss('', '', A.zeigen(m, 'knopf glas'))}` : ''}</section>` : ''}
-      <div class="glas block">${m.st === 'vor' ? fuss(...(A.wecker(m) || [bald && !m.offen ? 'Beginn' : '', bald]), erinnern(m, true)) : ''}<dl class="angaben"><div>${zeichen('uhr')}<dt>Wann</dt><dd>${beginn}</dd></div>
+      <div class="glas block">${m.st === 'vor' ? fuss(...(A.wecker(m) || [bald && !m.offen ? 'Beginn' : '', bald]), erinnern(m, true)) : ''}<dl class="angaben">${m.st === 'vor' ? '' : `<div>${zeichen('uhr')}<dt>Wann</dt><dd>${beginn}</dd></div>`}
         ${m.st === 'aus' ? '' : `<div>${zeichen('fernseher')}<dt>Wo</dt><dd>${A.sender(m)}${e.offen ? ` <span class="klein">${e.offen}</span>` : ''}${knopf('einstellungen', 'Ändern, was du empfangen kannst', { c: 'text', kk: 'tv' })}</dd></div>`}
         <div>${zeichen('ort')}<dt>Platz</dt><dd>${m.platz ? `${esc(m.platz)}, ` : ''}${BELAG[m.tu.belag]}</dd></div></dl></div>
       <section class="block frei"><h2>Wer spielt</h2><ul class="lieblinge">${f.map(i => p[i]).filter(x => !x.offen).map(x => { const r = A.platz(x.id); return `<li>${knopf('spieler', `${flagge(x)}<span class="wer"><b>${esc(x.n)}</b><span>${esc(x.land)}</span></span>${r ? `<span class="rang"><span>Weltrang</span> <b>${r.platz}</b></span>` : ''}`, { c: 'glas liebling', id: x.id, n: x.n, tour: m.tour })}</li>`; }).join('')}</ul></section>
@@ -144,8 +144,8 @@
       f.dataset.jetzt = belag; const n = document.createElement('div'); n.dataset.b = belag; f.append(n);
       setTimeout(() => { while (f.children.length > 1) f.firstChild.remove(); }, 1200);
     },
-    rahmen: inhalt => `<header class="kopf">${A.seite ? knopf('zurueck', `${zeichen('zurueck')}Zurück`, { c: 'knopf glas zurueck' }) : `<p class="marke">Aufschlag<span>${A.kopfStand()}</span></p>`}${A.seite && A.seite.art === 'einstellungen' ? '' : knopf('einstellungen', `${zeichen('zahnrad')}<span class="wort">Einstellungen</span>`, { c: 'glas rund', label: 'Einstellungen' })}</header>
-      <main data-inhalt class="s-${A.seite ? A.seite.art : A.tab}">${!A.seite && A.tab === 'heute' ? '' : A.hinweisMoment()}${inhalt}</main>
-      <nav class="glas" aria-label="Bereiche">${TABS.map(([id, n, z]) => knopf('tab', `${zeichen(z)}<span>${n}</span>`, { c: `tab${!A.seite && A.tab === id ? ' da' : ''}`, id })).join('')}</nav>`,
+    rahmen: inhalt => `<header class="kopf">${A.seite ? knopf('zurueck', `${zeichen('zurueck')}Zurück`, { c: 'knopf glas zurueck' }) : `<p class="marke">Aufschlag<span>${A.kopfZeit()}</span></p>`}${A.seite && A.seite.art === 'einstellungen' ? '' : knopf('einstellungen', `${zeichen('zahnrad')}<span class="wort">Einstellungen</span>`, { c: 'glas rund', label: 'Einstellungen' })}</header>
+      <main data-inhalt class="s-${A.seite ? A.seite.art : A.tab}">${inhalt}</main>
+      <nav class="glas" aria-label="Bereiche">${TABS.map(([id, n, z]) => knopf('tab', `${zeichen(z)}<span>${n}</span>`, { c: `tab${!A.seite && A.tab === id ? ' da' : ''}`, id, hier: !A.seite && A.tab === id })).join('')}</nav>`,
   });
 })();

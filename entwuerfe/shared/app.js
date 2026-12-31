@@ -222,14 +222,14 @@
       const i = A.z.lieblinge.findIndex(l => l[0] === d.id);
       // Was schon offen dastand, bleibt offen.
       if (i < 0) { for (const m of A.spiele) if (m.p.some(p => p.id === d.id) && m.st !== 'vor' && !K.zu(A.z, m, A.now())) A.z.gezeigt = [...A.z.gezeigt, m.st === 'live' ? 'live' + m.id : m.id].slice(-200); A.z.lieblinge.push([d.id, d.n, d.tour]); } else A.z.lieblinge.splice(i, 1);
-      sichern(); zeichne(); sag(i < 0 ? `${d.n} ist jetzt ein Liebling.` : `${d.n} ist kein Liebling mehr.`, i < 0 ? null : ['Rückgängig', 'liebling-zurueck', JSON.stringify([d.id, d.n, d.tour])]);
+      sichern(); zeichne(); sag(i < 0 ? `${d.n} ist jetzt ein Liebling.` : `${d.n} ist kein Liebling mehr.`, i < 0 ? null : ['Rückgängig', 'liebling-zurueck', JSON.stringify([d.id, d.n, d.tour, i])]);
     },
-    'liebling-zurueck'(d) { const l = JSON.parse(d.id); if (!K.istLiebling(A.z, l[0])) A.z.lieblinge.push(l); sichern(); zeichne(); tun['nachricht-zu'](); },
+    'liebling-zurueck'(d) { const l = JSON.parse(d.id); if (!K.istLiebling(A.z, l[0])) A.z.lieblinge.splice(l[3], 0, l.slice(0, 3)); sichern(); zeichne(); tun['nachricht-zu'](); },
     dienst(d) { wechsel(A.z.dienste, d.id); A.z.gefragt = true; sichern(); zeichne(); },
     'alle-verdecken'() { still(); A.z.alleVerdecken = !A.z.alleVerdecken; sichern(); zeichne(); },
     verdecken() { A.z.verdecken = !A.z.verdecken; sichern(); zeichne(); },
     schrift(d) { A.z.schrift = +d.id; sichern(); zeichne(); },
-    tour(d) { A.tour = d.id; A.rangMehr = 20; zeichne(); },
+    tour(d) { ruhe(); A.tour = d.id; A.rangMehr = 20; zeichne(); },
     deutsche() { A.nurDe = !A.nurDe; zeichne(); },
     mehr() { A.rangMehr = 200; zeichne(); },
     leeren() { A.suche = ''; zeichne(); },
@@ -239,7 +239,7 @@
   };
 
   /* ---------- Bausteine, die beide brauchen ---------- */
-  const knopf = (act, inhalt, o = {}) => `<button type="button" class="${o.c || 'knopf'}" data-act="${act}" data-k="${esc(act + (o.id || '') + (o.kk || ''))}"${o.id != null ? ` data-id="${esc(o.id)}"` : ''}${o.n ? ` data-n="${esc(o.n)}"` : ''}${o.tour ? ` data-tour="${o.tour}"` : ''}${o.an != null ? ` aria-pressed="${!!o.an}"` : ''}${o.label ? ` aria-label="${esc(o.label)}"` : ''}>${inhalt}</button>`;
+  const knopf = (act, inhalt, o = {}) => `<button type="button" class="${o.c || 'knopf'}" data-act="${act}" data-k="${esc(act + (o.id || '') + (o.kk || ''))}"${o.id != null ? ` data-id="${esc(o.id)}"` : ''}${o.n ? ` data-n="${esc(o.n)}"` : ''}${o.tour ? ` data-tour="${o.tour}"` : ''}${o.an != null ? ` aria-pressed="${!!o.an}"` : ''}${o.hier ? ' aria-current="page"' : ''}${o.label ? ` aria-label="${esc(o.label)}"` : ''}>${inhalt}</button>`;
   const klang = s => s.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '').replace(/sch|sh|ch|cz|tz|z|c/g, 's').replace(/w|ph|f/g, 'v').replace(/y|j|ie/g, 'i').replace(/k|q|ck/g, 'k').replace(/h/g, '').replace(/(.)\1+/g, '$1');
   function abstand(a, b) {
     let v = [...Array(b.length + 1).keys()];
@@ -299,7 +299,7 @@
   function erinnern(m, haupt, neben, text) {
     if (m.offen) return m.id in A.z.gemerkt ? knopf('merken', `${zeichen('haken')}Gemerkt`, { c: neben + ' an', id: m.id, an: true, kk: 'gross' }) : knopf('merken', `${zeichen('plus')}Merken`, { c: haupt, id: m.id, an: false, kk: 'gross' });
     if (m.id in A.z.fest) return knopf('merken', 'Erinnerung entfernen', { c: neben, id: m.id, kk: 'gross' });
-    if (m.id in A.z.kal) return knopf('kalender', `${zeichen('kalender')}Kalender öffnen`, { c: haupt, id: m.id }) + knopf('eingetragen', `${zeichen('haken')}Habe ich gemacht`, { c: neben, id: m.id }) + (text ? knopf('merken', 'Doch nicht erinnern', { c: 'text', id: m.id, kk: 'gross' }) : '');
+    if (m.id in A.z.kal) return knopf('eingetragen', `${zeichen('haken')}Habe ich gemacht`, { c: haupt, id: m.id }) + knopf('kalender', 'Kalender noch einmal öffnen', { c: neben, id: m.id }) + (text ? knopf('merken', 'Doch nicht erinnern', { c: 'text', id: m.id, kk: 'gross' }) : '');
     return knopf('kalender', `${zeichen('glocke')}Erinnern`, { c: haupt, id: m.id }) + (m.id in A.z.gemerkt ? knopf('merken', `${zeichen('haken')}Gemerkt`, { c: neben + ' an', id: m.id, an: true, kk: 'gross' }) : '');
   }
   // Dieselbe Aktion in jeder Spielzeile.
@@ -316,7 +316,7 @@
   function sender(m) {
     const tv = D.TV[m.tu.tv] || D.TV.tour, d = A.z.dienste, name = l => l.map(k => D.SENDER[k].name).join(' oder '), frei = l => l.every(k => D.SENDER[k].frei) ? 'kostenlos' : 'mit Abo';
     const alle = tv.alle.filter(k => d.includes(k)), teil = tv.auswahl.filter(k => d.includes(k));
-    const z = alle.length ? [[name(alle), 'Kannst du sehen', 'ja']] : [...(teil.length ? [[name(teil), `Zeigt es vielleicht, ${frei(teil)}`, 'vielleicht']] : tv.alle.length ? [] : [[name(tv.auswahl), `Zeigt einzelne Spiele, ${frei(tv.auswahl)}`, 'nein']]), ...(tv.alle.length ? [[name(tv.alle), `Zeigt es sicher, ${frei(tv.alle)}`, 'nein']] : [])];
+    const z = alle.length ? [[name(alle), 'Kannst du sehen', 'ja']] : [...(teil.length ? [[`Vielleicht auf ${name(teil)}`, frei(teil), 'vielleicht']] : tv.alle.length ? [] : [[`Einzelne Spiele auf ${name(tv.auswahl)}`, frei(tv.auswahl), 'nein']]), ...(tv.alle.length ? [[`Sicher auf ${name(tv.alle)}`, frei(tv.alle), 'nein']] : [])];
     return `<span class="sender-zeilen">${z.map(x => `<span class="${x[2]}"><b>${esc(x[0])}</b> <span>${x[1]}</span></span>`).join('')}</span>`;
   }
   const kopfStand = () => ({ laedt: 'wird geladen', frisch: `Stand ${K.uhr(A.stand)} Uhr`, halb: `Stand ${K.uhr(A.stand)} Uhr` }[A.lage] || 'keine Verbindung');
@@ -350,7 +350,8 @@
   const zerlege = t => { const x = t.match(/^(.*?) ?(\d+:\d+) ?(.*)$/); return x ? { vor: x[1], zahl: x[2], nach: x[3] } : null; };
   Object.assign(A, { kanal, punkte, niemand, glocke, wecker, sender, kopfStand, wieder, flagge, zerlege, tagZeile, zeigen, tvJahr, TOUR, empf, erinnern, was, leerTag, rangStand, frage, lexikon, zeichne: () => zeichne(), antwort, standText, spiel, knopf, rangZeilen, platz, bewegung, hilfen, einstellungen, woerter, sag,
     kannSprechen: 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window,
-    hinweisMoment: () => !moment ? '' : `<p class="nachgestellt">${moment === 'jetzt' ? `Vorschau mit Stand vom ${K.langDatum(K.teile(A.now()).tag)}, ${K.uhr(A.now())} Uhr` : `Vorführung mit echten Spielen: ${K.langDatum(K.teile(A.now()).tag)} 2026, ${K.uhr(A.now())} Uhr.`}</p>`,
+    // Vorführung mit festem Zeitpunkt: steht statt der Uhrzeit im Kopf, damit nichts über dem Bild liegt.
+    kopfZeit: () => !moment ? kopfStand() : (d => `${moment === 'jetzt' ? 'Vorschau' : 'Vorführung'} vom<br>${d.split('-').reverse().map(Number).join('.')}, ${K.uhr(A.now())}`)(K.teile(A.now()).tag),
     start(entwurf) {
       ent = entwurf; wurzel = document.getElementById('app'); document.body.append(Object.assign(document.createElement('p'), { id: 'ansage', className: 'nur-ton', role: 'status' })); A.tab = Object.keys(ent.tabs)[0];
       document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); quelle = b ? b.getBoundingClientRect() : null; if (b && tun[b.dataset.act]) { e.preventDefault(); tun[b.dataset.act](b.dataset); } });

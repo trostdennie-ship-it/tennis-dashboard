@@ -53,7 +53,7 @@
   function programm() {
     const now = A.now(), h = K.tvTag(now), leer = !A.spiele.length;
     const strip = breit.matches ? '' : `<div class="tagleiste" role="group" aria-label="Tag">${[-1, 0, 1, 2, 3].map(n => { const t = K.plusTage(h, n); return knopf('tag', `<span>${n === 0 ? 'Heute' : K.datum(t, { weekday: 'short' }).replace('.', '')}</span> <b>${+t.slice(8)}</b><i class="nur-ton">, ${K.langDatum(t)}</i>`, { c: 'tagknopf', id: n, an: A.tag === n }); }).join('')}</div>`;
-    const lieb = `<section class="lieb"><h2>Deine Lieblinge</h2>${A.z.lieblinge.length ? `<ul class="spieler">${A.z.lieblinge.map(l => person(l[0], l[1], l[2], null)).join('')}</ul>` : knopf('tab', `${zeichen('lupe')}Spieler suchen`, { id: 'rang', kk: 'p' })}</section>`;
+    const lieb = `<section class="lieb"><h2>Meine Lieblinge</h2>${A.z.lieblinge.length ? `<ul class="spieler">${A.z.lieblinge.map(l => person(l[0], l[1], l[2], null)).join('')}</ul>` : knopf('tab', `${zeichen('lupe')}Spieler suchen`, { id: 'rang', kk: 'p' })}</section>`;
     return `${tipp()}<div class="programm">${lieb}${strip}<div class="spalten">${breit.matches ? [-1, 0, 1].map(tagSpalte).join('') : tagSpalte(A.tag)}</div>
       ${leer ? `<section class="vorschau"><h2>Vorschau</h2><ul class="jahrliste">${K.naechsteTurniere(K.teile(now).tag).slice(0, 4).map(turnier).join('')}</ul></section>` : ''}
       ${A.frage('knopf')}<div class="tasten">${A.lexikon('knopf')}${knopf('einstellungen', `${zeichen('zahnrad')}Schrift und Einstellungen`, { c: 'knopf', kk: 'unten' })}</div>
@@ -132,8 +132,8 @@
       f.dataset.jetzt = belag; const n = document.createElement('div'); n.dataset.b = belag; f.append(n);
       setTimeout(() => { while (f.children.length > 1) f.firstChild.remove(); }, 1200);
     },
-    rahmen: inhalt => `<header class="kopf">${A.seite ? knopf('zurueck', `${zeichen('zurueck')}Zurück`, { c: 'knopf zurueck' }) : `<p class="marke">Aufschlag<span>${A.kopfStand()}</span></p>`}${A.seite && A.seite.art === 'einstellungen' ? '' : knopf('einstellungen', `${zeichen('zahnrad')}<span class="wort">Einstellungen</span>`, { c: 'rund', label: 'Einstellungen' })}</header>
-      <main data-inhalt class="s-${A.seite ? A.seite.art : A.tab}">${A.hinweisMoment()}${inhalt}</main>
-      <nav aria-label="Bereiche">${TABS.map(([id, n, z]) => knopf('tab', `${zeichen(z)}<span>${n}</span>`, { c: `tab${!A.seite && A.tab === id ? ' da' : ''}`, id })).join('')}</nav>`,
+    rahmen: inhalt => `<header class="kopf">${A.seite ? knopf('zurueck', `${zeichen('zurueck')}Zurück`, { c: 'knopf zurueck' }) : `<p class="marke">Aufschlag<span>${A.kopfZeit()}</span></p>`}${A.seite && A.seite.art === 'einstellungen' ? '' : knopf('einstellungen', `${zeichen('zahnrad')}<span class="wort">Einstellungen</span>`, { c: 'rund', label: 'Einstellungen' })}</header>
+      <main data-inhalt class="s-${A.seite ? A.seite.art : A.tab}">${inhalt}</main>
+      <nav aria-label="Bereiche">${TABS.map(([id, n, z]) => knopf('tab', `${zeichen(z)}<span>${n}</span>`, { c: `tab${!A.seite && A.tab === id ? ' da' : ''}`, id, hier: !A.seite && A.tab === id })).join('')}</nav>`,
   });
 })();

@@ -33,7 +33,7 @@ html:not([data-sicht=programm]):not([data-sicht=spiel]) #foto [data-b=hart] { ba
 .kopf::before { content: ''; position: absolute; z-index: -1; inset: 0 0 -18px; background: linear-gradient(rgba(4,7,11,.88) 55%, transparent); } [data-sicht=programm] .kopf::before, [data-sicht=meine] .kopf::before, [data-sicht=rang] .kopf::before, [data-sicht=jahr] .kopf::before, [data-sicht=spiel] .kopf::before { display: none; }
 [data-sicht=programm] .kopf, [data-sicht=meine] .kopf, [data-sicht=rang] .kopf, [data-sicht=jahr] .kopf { position: relative; }
 .marke { font-size: 1.25rem; line-height: 1.2; font-weight: 750; letter-spacing: -.02em; } .marke span { display: block; font-size: .9375rem; font-weight: 500; letter-spacing: 0; color: #cfd6dd; }
-.rund { min-width: 52px; height: 52px; padding: 0 15px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; letter-spacing: -.01em; margin-left: auto; background: rgba(27,35,46,.86); }
+.rund { flex: none; min-width: 52px; height: 52px; padding: 0 15px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 650; letter-spacing: -.01em; margin-left: auto; background: rgba(27,35,46,.86); }
 main { min-height: 100vh; padding: 0 max(var(--rand), env(safe-area-inset-right)) calc(116px + env(safe-area-inset-bottom)) max(var(--rand), env(safe-area-inset-left)); display: grid; gap: 16px; align-content: start; } main > * { min-width: 0; }
 nav { position: fixed; z-index: 6; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); padding: 8px max(8px, calc(50% - 260px)) max(8px, env(safe-area-inset-bottom)); background: #0a0f15; border-top: 1px solid var(--linie); }
 .tab { min-height: 62px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: clamp(15px, .9375rem, 4.7vw); font-weight: 600; letter-spacing: -.02em; color: var(--leise); } .tab .z { box-sizing: content-box; padding: 3px 14px; border-radius: 99px; transition: background-color var(--klein), color var(--klein); } .tab.da { color: var(--ball); } .tab.da .z { background: var(--ball); color: var(--tinte); }
@@ -42,7 +42,6 @@ nav { position: fixed; z-index: 6; inset: auto 0 0; display: grid; grid-template
 h1 { font-size: min(3rem, 13vw); line-height: 1; font-weight: 750; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; } main > h1 { padding: 34px 0 10px; }
 h2 { font-size: 1.625rem; line-height: 1.15; font-weight: 750; letter-spacing: -.03em; } h3 { font-size: 1.1875rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
 .lead { font-size: 1.125rem; line-height: 1.4; color: #dfe5eb; } .klein:not(button) { color: var(--leise); font-size: 1rem; } .stand { color: var(--leise); font-size: 1rem; }
-.nachgestellt { font-size: .9375rem; color: #d5dce3; max-width: 17rem; }
 
 /* ---------- Aufmacher ---------- */
 .tipp { display: grid; justify-items: start; gap: 14px; padding-top: clamp(90px, 16.5vh, 150px); } .s-spiel .tipp { padding-top: clamp(80px, 14vh, 130px); }
@@ -119,3 +118,5 @@ main.s-einstellungen > section, .frage { padding: 20px 18px 16px; border-radius:
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition-property: opacity, background-color, color !important; } button:active { transform: none; opacity: .7; } #nachricht { transform: translate(-50%, 0); } }
 /* Hinweis: Text oben, Aktion darunter, damit der Text auch bei großer Schrift nicht gequetscht wird */
 #nachricht { grid-template-columns: 1fr auto; gap: 0 6px; } #nachricht:not(:empty) { display: grid; } #nachricht p { grid-area: 1 / 1; padding: 10px 0; } #nachricht .zu { grid-area: 1 / 2; } #nachricht button:not(.zu) { grid-area: 2 / 1; justify-self: start; margin: -6px 0 0 -12px; }
+/* Aufgeklappt bleibt das Bild, wie es war, statt sich in die Länge zu ziehen. */
+.turnier:has([open]) .spanne { max-height: 200px; border-radius: 0 0 var(--r) 0; }
