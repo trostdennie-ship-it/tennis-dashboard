@@ -84,10 +84,13 @@
     ['Weltrangliste', 'Punkte aus den letzten zwölf Monaten. Wer ein Turnier nicht so gut spielt wie im Vorjahr, verliert Punkte.'],
   ];
 
+  // Neue Adresse der App, mit / am Ende. Sobald sie hier steht, schickt die alte GitHub-Adresse alle dorthin.
+  const ADRESSE = '';
+
   // Die Quelle liefert nur Platz 1 bis 150. Deutsche dahinter aus der offiziellen WTA-Liste vom 28.12.2026.
   const RANG_ZUSATZ = { stand: '2026-12-28', wta: [[176, 'Eva Lys', '5260'], [193, 'Laura Siegemund', '1881']] };
 
   const SIEGER_2026 = { ao: ['Carlos Alcaraz', 'Elena Rybakina'], rg: ['Alexander Zverev', 'Mirra Andreeva'], wim: ['Jannik Sinner', 'Linda Noskova'], uso: ['Alexander Zverev', 'Elena Rybakina'] };
 
-  root.Daten = { SIEGER_2026, RANG_ZUSATZ, SENDER, TV, SAISON, WOERTER, STAND_TV: 'Oktober 2026' };
+  root.Daten = { ADRESSE, SIEGER_2026, RANG_ZUSATZ, SENDER, TV, SAISON, WOERTER, STAND_TV: 'Oktober 2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

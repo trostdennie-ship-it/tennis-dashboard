@@ -61,6 +61,7 @@
         ${teile.join('')}</section>` : '';
     return `<div class="oben">${hero}<div class="neben">${kopfKarte}<div class="tasten reihe">${m ? mehrZum(m) : a.art === 'stoerung' ? knopf('neu', `${zeichen('neu')}Neu laden`, { c: 'knopf haupt' }) : ''}${sprechen()}</div></div></div>
       <div class="rest">
+      ${A.umzug('knopf glas')}
       ${a.kommt ? karte('Als Nächstes', `<ul class="spiele">${zeile(a.kommt)}</ul>`, 'uhr') : ''}
       <section class="block frei"><h2>Meine Lieblinge</h2><ul class="lieblinge">${A.z.lieblinge.map(liebling).join('')}</ul>${A.z.lieblinge.length ? '' : `<p>Noch niemand ausgewählt.</p>${knopf('tab', 'Spieler suchen', { c: 'knopf glas', id: 'rang', kk: 'leer' })}`}</section>
       ${kommt.length ? karte(m ? 'Außerdem heute und nachts' : 'Heute und in der Nacht', `<ul class="spiele">${mitNacht(kommt)}</ul>${knopf('tab', 'Alle Spiele', { c: 'knopf glas breit', id: 'spiele', kk: 'alle' })}`, 'uhr') : ''}

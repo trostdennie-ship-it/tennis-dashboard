@@ -9,7 +9,7 @@ Gemessen nach `PRUEFPLAN.md`, letzter Lauf auf der fertigen Fassung.
 | Ganze Abläufe | 28, 0 offen |
 | Schriftgröße, Tippflächen, Überlauf, Kontrast (320 bis 1440 px) | 505 Prüfungen, 0 offen |
 | Störfälle | 12, 0 offen |
-| Installieren, Start ohne Netz, Umstieg von der alten App, neue Fassungen | 24 Prüfungen, 0 offen |
+| Installieren, Start ohne Netz, Umstieg von der alten App, neue Fassungen, Umzug auf eine neue Adresse | 36 Prüfungen, 0 offen |
 | Echte Daten vom 31.12.2026 | geladen, Rangliste und spielfreier Tag richtig dargestellt. An diesem Tag gab es keine Spiele. |
 | Ergebnisse 2026 gegen zweite Quelle | 737 von 738 gleich |
 | Erster Tipp, drei simulierte Testpersonen | 12 von 14 Aufgaben, gemessen an einer früheren Gestaltung, danach nicht wiederholt |
