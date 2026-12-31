@@ -83,9 +83,27 @@ async function stoerung(b) {
     fall('Live-Spiel des Lieblings', mit(roh({ spiele: [{ t: bald(-1), n: Z, ids, st: 'STATUS_IN_PROGRESS', state: 'in', s: [[6, 3], [2, 1]] }] })), t => /gerade/.test(t) && /6/.test(t)),
   ]);
   // offline mit gespeichertem Stand
-  const p = await seite(b, '', mit(roh({ spiele: [{ t: bald(5), n: Z, ids }] }))); await p.unroute('**/site.api.espn.com/**'); await p.route('**/site.api.espn.com/**', r => r.abort()); await p.reload(); await p.waitForTimeout(700); const t = await text(p);
+  const p = await seite(b, '', mit(roh({ spiele: [{ t: bald(5), n: Z, ids }] }))); await p.unroute('**/site.api.espn.com/**'); await p.route('**/site.api.espn.com/**', r => r.abort()); await p.reload(); await p.waitForTimeout(3500); const t = await text(p);
   pruef('Störfall: Netz weg, letzter Stand bleibt und ist gekennzeichnet', /Zverev/.test(t) && /Keine Verbindung/.test(t));
+  // Öffnen aus dem Hintergrund, wie auf dem iPhone: Seite wird versteckt, die Uhr läuft weiter, Zeitgeber stehen still.
+  const holen = async (n, tut) => {
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }), p = await c.newPage(), w = { zahl: 0, art: 'gut', ort: 'Erstes Turnier' };
+    await p.clock.install(); await p.route('**/site.api.espn.com/**', r => { if (/rankings/.test(r.request().url())) return r.abort(); w.zahl++; if (w.art === 'haengt') return; if (w.art === 'weg') return r.abort();
+      return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: roh({ turnier: w.ort, spiele: [{ t: bald(5), n: Z, ids }] }) }); });
+    const sicht = weg => p.evaluate(x => { Object.defineProperty(document, 'hidden', { value: x, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); if (!x) dispatchEvent(new Event('focus')); }, weg);
+    const weg = async min => { await sicht(true); await p.clock.setSystemTime(Date.now() + min * 60e3); }, da = () => sicht(false), kopf = async () => (await p.innerText('body')).replace(/\u00a0/g, ' '), ruhe = () => p.waitForTimeout(500);
+    let g; try { await p.goto(URLB); await ruhe(); g = await tut({ p, w, weg, da, kopf, ruhe }); } catch (e) { g = e.message.slice(0, 200); } pruef('Öffnen: ' + n, g === true, g === true ? '' : String(g)); await c.close();
+  };
+  await Promise.all([
+    holen('nach einer Stunde im Hintergrund neue Daten, genau eine Abfrage', async ({ p, w, weg, da, kopf, ruhe }) => { const v = w.zahl; await weg(60); w.ort = 'Zweites Turnier'; await da(); await ruhe(); const n = w.zahl - v; return (n === 2 && /Zweites Turnier/.test(await kopf())) || `${n} ${(await kopf()).slice(0, 120)}`; }),
+    holen('während des Ladens steht „wird aktualisiert“, der alte Plan bleibt', async ({ w, weg, da, kopf, ruhe }) => { await weg(60); w.art = 'haengt'; await da(); await ruhe(); const t = await kopf(); return (/wird aktualisiert/i.test(t) && /Zverev/.test(t) && !/keine Verbindung/i.test(t)) || t.slice(0, 120); }),
+    holen('eingefrorene Abfrage blockiert nicht', async ({ p, w, weg, da, kopf, ruhe }) => { await weg(60); w.art = 'haengt'; await da(); await ruhe(); await sichtWeg(p); await p.clock.setSystemTime(Date.now() + 120 * 60e3); w.art = 'gut'; w.ort = 'Zweites Turnier'; await da(); await ruhe(); return /Zweites Turnier/.test(await kopf()) || (await kopf()).slice(0, 120); }),
+    holen('Netz beim Aufwachen noch weg: neuer Versuch nach Sekunden', async ({ p, w, weg, da, kopf, ruhe }) => { await weg(60); w.art = 'weg'; await da(); await ruhe(); const t = await kopf(); w.art = 'gut'; w.ort = 'Zweites Turnier'; await p.clock.runFor(2500); await ruhe(); const u = await kopf(); return (!/keine Verbindung/i.test(t) && /Zweites Turnier/.test(u)) || t.slice(0, 80) + ' / ' + u.slice(0, 80); }),
+    holen('wieder im Netz: sofort neue Daten', async ({ p, w, weg, da, kopf, ruhe }) => { await weg(60); w.art = 'weg'; await da(); await ruhe(); w.art = 'gut'; w.ort = 'Zweites Turnier'; await p.evaluate(() => dispatchEvent(new Event('online'))); await ruhe(); return /Zweites Turnier/.test(await kopf()) || (await kopf()).slice(0, 120); }),
+    holen('Neustart mit spielfreiem gespeichertem Stand ohne falsches „keine Verbindung“', async ({ p, w, kopf, ruhe }) => { await p.evaluate(() => localStorage.setItem('aufschlag.2027.spiele', JSON.stringify({ stand: Date.now() - 36e5, spiele: [] }))); w.art = 'haengt'; await p.reload(); await ruhe(); const t = await kopf(); return (/wird aktualisiert/i.test(t) && !/keine Verbindung/i.test(t)) || t.slice(0, 120); }),
+  ]);
 }
+const sichtWeg = p => p.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
 (async () => {
   const b = await chromium.launch(), f = { aufgaben, bedienung, stoerung };
   await Promise.all(Object.keys(f).filter(k => TEIL === 'alle' || TEIL === k).map(k => f[k](b).catch(e => fehler.push(`${k} abgebrochen: ${e.message.slice(0, 300)}`))));
