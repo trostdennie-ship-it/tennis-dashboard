@@ -83,7 +83,7 @@ async function stoerung(b) {
     fall('Live-Spiel des Lieblings', mit(roh({ spiele: [{ t: bald(-1), n: Z, ids, st: 'STATUS_IN_PROGRESS', state: 'in', s: [[6, 3], [2, 1]] }] })), t => /gerade/.test(t) && /6/.test(t)),
   ]);
   // offline mit gespeichertem Stand
-  const p = await seite(b, '', mit(roh({ spiele: [{ t: bald(5), n: Z, ids }] }))); await p.unroute('**/site.api.espn.com/**'); await p.route('**/site.api.espn.com/**', r => r.abort()); await p.reload(); await p.waitForTimeout(3500); const t = await text(p);
+  const p = await seite(b, '', mit(roh({ spiele: [{ t: bald(5), n: Z, ids }] }))); await p.unroute('**/site.api.espn.com/**'); await p.route('**/site.api.espn.com/**', r => r.abort()); await p.reload(); await p.getByText('Keine Verbindung').first().waitFor({ timeout: 10000 }).catch(() => 0); const t = await text(p);
   pruef('Störfall: Netz weg, letzter Stand bleibt und ist gekennzeichnet', /Zverev/.test(t) && /Keine Verbindung/.test(t));
   // Öffnen aus dem Hintergrund, wie auf dem iPhone: Seite wird versteckt, die Uhr läuft weiter, Zeitgeber stehen still.
   const holen = async (n, tut) => {

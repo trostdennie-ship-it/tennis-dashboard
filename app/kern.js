@@ -261,17 +261,6 @@
     return h ? h.tu.belag : (naechsteTurniere(teile(now).tag)[0] || { belag: 'hart' }).belag;
   };
 
-  function vorleseText(z, now, spiele) {
-    const a = antwort(z, now, spiele), l = [a.titel];
-    if (a.art === 'verdeckt') l.push(`Das Spiel ${a.zeile} war ${wann(a.m.t, now)}. Das Ergebnis ist noch verdeckt.`);
-    else if (a.zeile) l.push(a.m ? `Es geht ${a.zeile}.` : a.zeile);
-    if (a.art === 'live' || a.art === 'top-live') l.push(zu(z, a.m, now) ? 'Der Spielstand ist verdeckt.' : `${standSatz(a.m, a.i).replace(/(\d):(\d)/g, '$1 zu $2')}`);
-    if (a.m && a.m.st !== 'aus') l.push(`${a.m.tu.name}, ${a.m.runde}. ${empfang(a.m.tu.tv, z.dienste).text}.`);
-    const rest = wichtige(z, amTag(spiele, tvTag(now)), now, spiele).filter(m => m !== a.m && m.st === 'vor').slice(0, 3);
-    if (rest.length) l.push('Außerdem: ' + rest.map(m => { const p = paarung(z, m, now, spiele); return `${knapp(p[0])} gegen ${knapp(p[1])} ${wann(m.t, now, m.offen)}`; }).join('. ') + '.');
-    return l.join(' ').replace(/\.\./g, '.').replace(/(\d+):00 Uhr/g, '$1 Uhr').replace(/(\d+):(\d\d) Uhr/g, '$1 Uhr $2');
-  }
-
   /* ---------- Kalendereintrag ---------- */
   function ics(m, sender) {
     const z = t => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -282,5 +271,5 @@
   }
 
   root.Kern = { STD, TAG, teile, tvTag, plusTage, tageZwischen, uhr, wochentag, langDatum, datum, tagName, wann, inZeit, land, kurz, knapp, turnierVon, lies, liesRang, merkeNamen, ladeSpiele, ladeRang,
-    empfang, saetze, satzstand, gewonnen, sieger, satzText, ergebnisSatz, standSatz, folge, nochVerdeckt, STANDARD, ausAlterApp, packe, packeAus, istLiebling, lieblingIn, verdeckt, zu, paarung, wert, amTag, wichtige, naechstes, naechsteTurniere, antwort, belagJetzt, vorleseText, ics };
+    empfang, saetze, satzstand, gewonnen, sieger, satzText, ergebnisSatz, standSatz, folge, nochVerdeckt, STANDARD, ausAlterApp, packe, packeAus, istLiebling, lieblingIn, verdeckt, zu, paarung, wert, amTag, wichtige, naechstes, naechsteTurniere, antwort, belagJetzt, ics };
 })(typeof window !== 'undefined' ? window : globalThis);

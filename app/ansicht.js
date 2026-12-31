@@ -39,7 +39,6 @@
     return g.map(([n, ms]) => karte(esc(n), `<ul class="spiele">${mitNacht(ms)}</ul>`, 'pokal')).join('');
   };
 
-  const sprechen = () => A.kannSprechen ? knopf('sprich', `${zeichen(A.spricht ? 'stopp' : 'ton')}${A.spricht ? 'Stopp' : 'Vorlesen'}`, { c: 'knopf glas' }) : '';
   const erinnern = (m, voll) => A.erinnern(m, 'knopf haupt', 'knopf glas', voll);
   const mehrZum = m => knopf('spiel', 'Mehr zum Spiel', { c: 'knopf glas', id: m.id, kk: 'mehr' });
   // Drei Zeilen, die mittlere riesig: der Satz mit seiner Zahl.
@@ -59,7 +58,7 @@
     const kopfKarte = m ? `<section class="glas haupt-karte">
         ${stand ? `${tafel(m)}${a.satz ? `<p class="stand-satz">${esc(a.satz)}</p>` : ''}${A.wieder(m, 'knopf glas')}` : knopf('spiel', paar(m, true), { c: 'duell', id: m.id, kk: 'duell' })}
         ${teile.join('')}</section>` : '';
-    return `<div class="oben">${hero}<div class="neben">${kopfKarte}<div class="tasten reihe">${m ? mehrZum(m) : a.art === 'stoerung' ? knopf('neu', `${zeichen('neu')}Neu laden`, { c: 'knopf haupt' }) : ''}${sprechen()}</div></div></div>
+    return `<div class="oben">${hero}<div class="neben">${kopfKarte}<div class="tasten reihe">${m ? mehrZum(m) : a.art === 'stoerung' ? knopf('neu', `${zeichen('neu')}Neu laden`, { c: 'knopf haupt' }) : ''}</div></div></div>
       <div class="rest">
       ${A.umzug('knopf glas')}
       ${a.kommt ? karte('Als Nächstes', `<ul class="spiele">${zeile(a.kommt)}</ul>`, 'uhr') : ''}

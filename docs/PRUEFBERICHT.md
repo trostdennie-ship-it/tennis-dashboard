@@ -8,7 +8,7 @@ Gemessen nach `PRUEFPLAN.md`, letzter Lauf auf der fertigen Fassung.
 | Zufälliges Bedienen mit Neuladen, Drehen, Netzausfall, Zeitsprüngen | 570 Schritte, 0 offen |
 | Ganze Abläufe | 28, 0 offen |
 | Schriftgröße, Tippflächen, Überlauf, Kontrast (320 bis 1440 px) | 505 Prüfungen, 0 offen |
-| Störfälle | 12, 0 offen |
+| Störfälle und Öffnen aus dem Hintergrund | 18, 0 offen |
 | Installieren, Start ohne Netz, Umstieg von der alten App, neue Fassungen, Umzug auf eine neue Adresse | 36 Prüfungen, 0 offen |
 | Echte Daten vom 31.12.2026 | geladen, Rangliste und spielfreier Tag richtig dargestellt. An diesem Tag gab es keine Spiele. |
 | Ergebnisse 2026 gegen zweite Quelle | 737 von 738 gleich |
@@ -21,7 +21,7 @@ Bewusst offen: Ob der Kalendereintrag wirklich angelegt wurde, kann eine Webseit
 
 ## Offen
 - Auf dem iPhone kann der Knopf „Erinnern“ in der installierten App wirkungslos sein: Nutzer melden, dass Downloads dort ohne Hinweis ausbleiben ([WebKit 275288](https://bugs.webkit.org/show_bug.cgi?id=275288), [Apple-Forum](https://developer.apple.com/forums/thread/744029)). Am Gerät prüfen.
-- Nur Chromium geprüft. iPhone mit Safari, Kalender und Sprachausgabe am Gerät fehlen.
+- Nur Chromium geprüft. iPhone mit Safari und Kalender am Gerät fehlen.
 - Kein Test mit echten Menschen.
 - Datenquelle ist inoffiziell und kann sich ändern. United Cup ohne einzelne Spiele.
 - Ergebnisse von Spielern, die weder Liebling noch gemerkt sind, stehen offen da. Das ist Absicht.
